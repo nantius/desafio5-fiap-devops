@@ -1,0 +1,96 @@
+# Ambiente LOCAL de desenvolvimento da SolidaryTech.
+# As senhas e credenciais abaixo são fictícias e valem só para este ambiente
+# (o LocalStack aceita qualquer chave). Em produção, tudo vem do Terraform/Secrets.
+#
+#   docker compose up -d --build     # sobe tudo
+#   ./local/smoke-test.sh            # chamadas de exemplo
+#   docker compose down -v           # derruba e apaga os dados
+
+x-aws-local: &aws-local
+  AWS_REGION: us-east-1
+  AWS_ENDPOINT_URL: http://localstack:4566
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-local
+      NGO_DB_PASSWORD: ngo-local
+      DONATION_DB_PASSWORD: donation-local
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./local/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+      - ./apps/ngo-service/db:/sql/ngo:ro
+      - ./apps/donation-service/db:/sql/donation:ro
+    ports:
+      - "15432:5432"   # porta alta para não colidir com outro Postgres local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d donation_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  localstack:
+    # Versão fixa: as versões mais novas exigem token de conta LocalStack.
+    image: localstack/localstack:3.8.1
+    environment:
+      SERVICES: sqs,dynamodb
+    volumes:
+      - ./local/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+    ports:
+      - "4566:4566"
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/solidarytech-ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  ngo-service:
+    build: ./apps/ngo-service
+    image: solidarytech/ngo-service:local
+    environment:
+      PORT: "8081"
+      DATABASE_URL: postgres://ngo_user:ngo-local@postgres:5432/ngo_db
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: on-failure
+
+  donation-service:
+    build: ./apps/donation-service
+    image: solidarytech/donation-service:local
+    environment:
+      <<: *aws-local
+      PORT: "8082"
+      DATABASE_URL: postgres://donation_user:donation-local@postgres:5432/donation_db
+      AWS_SQS_URL: http://localstack:4566/000000000000/solidary-donations
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    restart: on-failure
+
+  volunteer-service:
+    build: ./apps/volunteer-service
+    image: solidarytech/volunteer-service:local
+    environment:
+      <<: *aws-local
+      PORT: "8083"
+      AWS_DYNAMODB_TABLE: SolidaryTechVolunteers
+    ports:
+      - "8083:8083"
+    depends_on:
+      localstack:
+        condition: service_healthy
+    restart: on-failure
+
+volumes:
+  pg_data:

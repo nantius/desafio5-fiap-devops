@@ -1,0 +1,6 @@
+# Garante fim de linha LF no repositório, mesmo editando pelo Windows
+# (scripts .sh com CRLF quebram dentro dos containers).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary

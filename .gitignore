@@ -1,0 +1,35 @@
+# Segredos e configuração local
+.env
+.env.*
+*.pem
+*.key
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+*.tfplan
+.terraform.tfstate.lock.info
+
+# Go
+apps/donation-service/donation-service
+*.test
+coverage.out
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Arquivos temporários de verificação local
+.tmp-*
