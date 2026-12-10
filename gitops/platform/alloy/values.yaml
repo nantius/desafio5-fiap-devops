@@ -1,0 +1,75 @@
+# Grafana Alloy: lê os logs dos pods pela API do Kubernetes (sem montar
+# diretórios do host) e envia ao Loki. Os logs JSON dos serviços têm level e
+# trace_id extraídos como labels/metadata para correlação com os traces.
+controller:
+  type: deployment
+  replicas: 1
+
+alloy:
+  resources:
+    requests: { cpu: 20m, memory: 96Mi }
+    limits: { memory: 256Mi }
+  configMap:
+    create: true
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        // Coleta apenas os namespaces da aplicação e do gerador de carga.
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          regex         = "ngo-service|donation-service|volunteer-service|loadgen"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.process.json.receiver]
+      }
+
+      loki.process "json" {
+        stage.json {
+          expressions = { level = "level", trace_id = "trace_id" }
+        }
+        stage.labels {
+          values = { level = "" }
+        }
+        stage.structured_metadata {
+          values = { trace_id = "" }
+        }
+        forward_to = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://loki.observability.svc.cluster.local:3100/loki/api/v1/push"
+        }
+        external_labels = { cluster = env("CLUSTER_NAME") }
+      }
+  extraEnv:
+    - name: CLUSTER_NAME
+      value: solidarytech # sobrescrito por cluster na Application
+
+rbac:
+  create: true

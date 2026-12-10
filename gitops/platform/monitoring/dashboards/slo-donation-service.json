@@ -1,0 +1,156 @@
+{
+  "uid": "slo-donation-service",
+  "title": "SolidaryTech / SLO - donation-service",
+  "description": "Exclusivo para SLOs e error budget do caminho crítico (doações). Definições: docs/sre/slo-donation-service.md",
+  "tags": ["solidarytech", "slo", "sre"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": { "list": [] },
+  "annotations": { "list": [] },
+  "links": [
+    { "title": "Runbook", "type": "link", "url": "https://github.com/nantius/desafio5-fiap-devops/blob/main/docs/runbooks/donation-service-slo.md", "targetBlank": true }
+  ],
+  "panels": [
+    { "type": "row", "title": "SLI 1 - Disponibilidade (requisições sem 5xx) | SLO 99,9% em 30 dias", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "id": 100, "panels": [] },
+    {
+      "id": 1, "type": "stat", "title": "SLO (objetivo)",
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "slo:donation_availability:objective" } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 2, "type": "stat", "title": "SLI atual (30 dias)",
+      "description": "Fração de requisições em /donations sem erro 5xx na janela de 30 dias.",
+      "gridPos": { "h": 5, "w": 5, "x": 4, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "1 - slo:donation_availability:error_ratio_rate30d" } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 3, "noValue": "sem tráfego",
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 0.999 } ] } }, "overrides": [] },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 3, "type": "gauge", "title": "Error budget restante",
+      "description": "1 = budget intacto; 0 = esgotado (congelar deploys de funcionalidade).",
+      "gridPos": { "h": 5, "w": 5, "x": 9, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "clamp_min(slo:donation_availability:error_budget_remaining, 0)" } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 1, "min": 0, "max": 1, "noValue": "sem tráfego",
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "orange", "value": 0.25 }, { "color": "green", "value": 0.5 } ] } }, "overrides": [] },
+      "options": { "showThresholdMarkers": true, "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 4, "type": "stat", "title": "Budget restante (minutos de indisponibilidade)",
+      "description": "0,1% de 30 dias = 43,2 minutos/mês de erro total permitido.",
+      "gridPos": { "h": 5, "w": 5, "x": 14, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "slo:donation_availability:error_budget_remaining * 43.2" } ],
+      "fieldConfig": { "defaults": { "unit": "m", "decimals": 1, "noValue": "sem tráfego",
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "orange", "value": 10 }, { "color": "green", "value": 21.6 } ] } }, "overrides": [] },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 5, "type": "stat", "title": "Burn rate (1h)",
+      "description": "1x = consome exatamente o budget em 30 dias. Acima de 14,4x por 1h = page.",
+      "gridPos": { "h": 5, "w": 5, "x": 19, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "slo:donation_availability:error_ratio_rate1h / 0.001" } ],
+      "fieldConfig": { "defaults": { "unit": "x", "decimals": 2, "noValue": "sem tráfego",
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 1 }, { "color": "red", "value": 14.4 } ] } }, "overrides": [] },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Burn rate por janela (limiares dos alertas: 14,4x / 6x / 1x)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "slo:donation_availability:error_ratio_rate5m / 0.001", "legendFormat": "5m" },
+        { "refId": "B", "expr": "slo:donation_availability:error_ratio_rate1h / 0.001", "legendFormat": "1h" },
+        { "refId": "C", "expr": "slo:donation_availability:error_ratio_rate6h / 0.001", "legendFormat": "6h" },
+        { "refId": "D", "expr": "slo:donation_availability:error_ratio_rate3d / 0.001", "legendFormat": "3d" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "x", "min": 0, "custom": { "thresholdsStyle": { "mode": "line+area" } },
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "transparent", "value": null }, { "color": "#FF9830", "value": 6 }, { "color": "red", "value": 14.4 } ] } }, "overrides": [] }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Error budget restante ao longo do tempo",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "slo:donation_availability:error_budget_remaining", "legendFormat": "budget restante" } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "max": 1, "custom": { "fillOpacity": 20, "thresholdsStyle": { "mode": "line" } },
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 0 } ] } }, "overrides": [] }
+    },
+
+    { "type": "row", "title": "SLI 2 - Latência (POST /donations em até 300 ms) | SLO 99% em 30 dias", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 }, "id": 101, "panels": [] },
+    {
+      "id": 11, "type": "stat", "title": "SLO (objetivo)",
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "slo:donation_latency:objective" } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 12, "type": "stat", "title": "SLI atual (30 dias)",
+      "description": "Fração dos POST /donations respondidos em até 300 ms.",
+      "gridPos": { "h": 5, "w": 5, "x": 4, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "1 - slo:donation_latency:slow_ratio_rate30d" } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 2, "noValue": "sem tráfego",
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 0.99 } ] } }, "overrides": [] },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 13, "type": "gauge", "title": "Error budget restante",
+      "gridPos": { "h": 5, "w": 5, "x": 9, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "clamp_min(slo:donation_latency:error_budget_remaining, 0)" } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 1, "min": 0, "max": 1, "noValue": "sem tráfego",
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "orange", "value": 0.25 }, { "color": "green", "value": 0.5 } ] } }, "overrides": [] },
+      "options": { "showThresholdMarkers": true, "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 14, "type": "stat", "title": "Burn rate (1h)",
+      "gridPos": { "h": 5, "w": 5, "x": 14, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "slo:donation_latency:slow_ratio_rate1h / 0.01" } ],
+      "fieldConfig": { "defaults": { "unit": "x", "decimals": 2, "noValue": "sem tráfego",
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 1 }, { "color": "red", "value": 14.4 } ] } }, "overrides": [] },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 15, "type": "stat", "title": "Alertas de SLO disparados",
+      "gridPos": { "h": 5, "w": 5, "x": 19, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "count(ALERTS{alertstate=\"firing\",service=\"donation-service\",slo!=\"\"}) or vector(0)" } ],
+      "fieldConfig": { "defaults": { "unit": "none",
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] } }, "overrides": [] },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 16, "type": "timeseries", "title": "Burn rate por janela",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "slo:donation_latency:slow_ratio_rate5m / 0.01", "legendFormat": "5m" },
+        { "refId": "B", "expr": "slo:donation_latency:slow_ratio_rate1h / 0.01", "legendFormat": "1h" },
+        { "refId": "C", "expr": "slo:donation_latency:slow_ratio_rate6h / 0.01", "legendFormat": "6h" },
+        { "refId": "D", "expr": "slo:donation_latency:slow_ratio_rate3d / 0.01", "legendFormat": "3d" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "x", "min": 0, "custom": { "thresholdsStyle": { "mode": "line+area" } },
+        "thresholds": { "mode": "absolute", "steps": [ { "color": "transparent", "value": null }, { "color": "#FF9830", "value": 6 }, { "color": "red", "value": 14.4 } ] } }, "overrides": [] }
+    },
+    {
+      "id": 17, "type": "table", "title": "Alertas de SLO ativos",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "ALERTS{service=\"donation-service\",slo!=\"\"}", "format": "table", "instant": true } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true, "Value": true, "__name__": true, "service": true, "team": true } } } ]
+    }
+  ]
+}

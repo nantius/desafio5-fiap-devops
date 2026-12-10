@@ -5,6 +5,11 @@
 #   docker compose up -d --build     # sobe tudo
 #   ./local/smoke-test.sh            # chamadas de exemplo
 #   docker compose down -v           # derruba e apaga os dados
+#
+# Observabilidade (Prometheus + Grafana + tráfego sintético k6), mesmas regras de
+# SLO e dashboards do cluster:
+#   docker compose --profile observability up -d
+#   Grafana: http://localhost:3000   Prometheus: http://localhost:9090
 
 x-aws-local: &aws-local
   AWS_REGION: us-east-1
@@ -92,5 +97,69 @@ services:
         condition: service_healthy
     restart: on-failure
 
+  # ── Observabilidade (profile "observability") ──────────────────────────────
+  # Extrai o .spec dos PrometheusRule do GitOps para o formato de arquivo do Prometheus.
+  rules-sync:
+    profiles: [observability]
+    image: mikefarah/yq:4.54.3
+    user: root
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        for f in /src/rules-*.yaml; do yq '.spec' "$$f" > "/rules/$$(basename $$f)"; done
+        ls -l /rules
+    volumes:
+      - ./gitops/platform/monitoring:/src:ro
+      - prom_rules:/rules
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle
+    volumes:
+      - ./local/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom_rules:/etc/prometheus/rules:ro
+      - prom_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      rules-sync:
+        condition: service_completed_successfully
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"      # somente local
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/slo-donation-service.json
+    volumes:
+      - ./local/observability/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+      - ./local/observability/grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml:ro
+      - ./gitops/platform/monitoring/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus]
+
+  loadgen:
+    profiles: [observability]
+    image: grafana/k6:2.4.0
+    command: ["run", "--quiet", "/scripts/script.js"]
+    environment:
+      RATE: "5"
+      NGO_URL: http://ngo-service:8081
+      DONATION_URL: http://donation-service:8082
+      VOLUNTEER_URL: http://volunteer-service:8083
+    volumes:
+      - ./gitops/platform/loadgen/script.js:/scripts/script.js:ro
+    depends_on: [ngo-service, donation-service, volunteer-service]
+    restart: on-failure
+
 volumes:
   pg_data:
+  prom_rules:
+  prom_data:

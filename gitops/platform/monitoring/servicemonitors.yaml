@@ -1,0 +1,22 @@
+# Coleta do /metrics dos 3 serviços. O label "job" recebe o nome do serviço,
+# que é o que as regras de SLO usam (job="donation-service").
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: solidarytech-services
+  labels:
+    app.kubernetes.io/part-of: solidarytech
+spec:
+  namespaceSelector:
+    matchNames: [ngo-service, donation-service, volunteer-service]
+  selector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [ngo-service, donation-service, volunteer-service]
+  jobLabel: app.kubernetes.io/name
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 5s

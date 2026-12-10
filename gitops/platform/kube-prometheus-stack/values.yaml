@@ -1,0 +1,121 @@
+# kube-prometheus-stack: Prometheus (métricas e regras de SLO), Alertmanager,
+# Grafana (dashboards), kube-state-metrics e node-exporter.
+
+# Componentes do control plane são gerenciados pela AWS no EKS e não expõem
+# métricas aos nós; desligar evita alvos "down" e alertas falsos.
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+
+prometheus:
+  prometheusSpec:
+    # Descobre ServiceMonitors e PrometheusRules de qualquer release/namespace
+    # (os da SolidaryTech ficam em gitops/platform/monitoring).
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    # 30 dias: a janela do SLO. ~1,5 GB para este volume de séries.
+    retention: 30d
+    retentionSize: 15GB
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    resources:
+      requests: { cpu: 200m, memory: 768Mi }
+      limits: { memory: 2Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
+    externalLabels:
+      project: solidarytech
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 128Mi }
+  # Roteamento: alertas críticos de SLO vão para o receptor de incidentes
+  # (webhook do self-healing / notificação). Ver docs/itsm.
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname, service]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: "null"
+          matchers: ['alertname = "Watchdog"']
+        - receiver: "null"
+          matchers: ['alertname = "InfoInhibitor"']
+    receivers:
+      - name: "null"
+    inhibit_rules:
+      # Se o serviço inteiro está fora, não envia também os alertas de burn rate.
+      - source_matchers: ['alertname = "DonationServiceDown"']
+        target_matchers: ['service = "donation-service"', 'alertname =~ "Donation.*Burn.*"']
+        equal: [service]
+
+grafana:
+  # Acesso por port-forward (sem LoadBalancer público).
+  service:
+    type: ClusterIP
+  defaultDashboardsTimezone: browser
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 384Mi }
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
+    datasources:
+      defaultDatasourceEnabled: true
+      uid: prometheus # os dashboards referenciam este uid
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.observability.svc.cluster.local:3100
+      jsonData:
+        maxLines: 1000
+        # Link do log para o trace no Datadog pelo trace_id dos logs JSON.
+        derivedFields:
+          - name: trace_id
+            matcherType: label
+            matcherRegex: trace_id
+            url: "https://app.datadoghq.com/apm/trace/$${__value.raw}"
+            urlDisplayLabel: Ver trace no Datadog
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 64Mi }
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 192Mi }

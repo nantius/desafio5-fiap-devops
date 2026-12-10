@@ -189,6 +189,15 @@ variable "argocd_apps_chart_version" {
   default = "2.0.10"
 }
 
+# ── Datadog (APM / AIOps) ────────────────────────────────────────────────────
+
+variable "datadog_api_key" {
+  description = "API key do Datadog. Passe por TF_VAR_datadog_api_key; nunca em arquivo versionado."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 # ── Orçamento ────────────────────────────────────────────────────────────────
 
 variable "enable_budget" {

@@ -1,0 +1,94 @@
+# Teste unitário das regras de SLO (promtool test rules).
+# O CI extrai o .spec do PrometheusRule para rules-slo.yaml antes de rodar.
+rule_files:
+  - rules-slo.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # 1) Incidente: 2% de erros 5xx por mais de 1h -> burn rate 20x -> page.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="donation-service",route="/donations",method="POST",code="201"}'
+        values: '0+980x90'
+      - series: 'http_requests_total{job="donation-service",route="/donations",method="POST",code="500"}'
+        values: '0+20x90'
+    promql_expr_test:
+      - expr: round(slo:donation_availability:error_ratio_rate1h, 0.0001)
+        eval_time: 80m
+        exp_samples:
+          - value: 0.02
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DonationAvailabilityBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: donation-service
+              slo: availability
+              team: platform
+            exp_annotations:
+              summary: "donation-service consumindo o error budget de disponibilidade 14x mais rápido que o sustentável"
+              description: "Taxa de erro 5xx na última hora: 2% (limite 1,44%). Nesse ritmo o budget mensal acaba em ~2 dias."
+              runbook_url: https://github.com/nantius/desafio5-fiap-devops/blob/main/docs/runbooks/donation-service-slo.md
+
+  # 2) Operação normal: 0,05% de erros (metade do permitido) -> sem alerta,
+  #    e o error budget restante é 50%.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="donation-service",route="/donations",method="POST",code="201"}'
+        values: '0+1999x90'
+      - series: 'http_requests_total{job="donation-service",route="/donations",method="POST",code="500"}'
+        values: '0+1x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DonationAvailabilityBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: DonationErrorBudgetExhausted
+        exp_alerts: []
+    promql_expr_test:
+      - expr: round(slo:donation_availability:error_budget_remaining, 0.01)
+        eval_time: 80m
+        exp_samples:
+          - value: 0.5
+
+  # 3) 4xx (erro do cliente) não consome budget.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="donation-service",route="/donations",method="POST",code="201"}'
+        values: '0+500x90'
+      - series: 'http_requests_total{job="donation-service",route="/donations",method="POST",code="400"}'
+        values: '0+500x90'
+    promql_expr_test:
+      - expr: slo:donation_availability:error_ratio_rate1h
+        eval_time: 80m
+        exp_samples:
+          - labels: 'slo:donation_availability:error_ratio_rate1h'
+            value: 0
+
+  # 4) Latência: 20% dos POST acima de 300 ms -> page de latência.
+  - interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="donation-service",route="/donations",method="POST",le="0.3"}'
+        values: '0+800x90'
+      - series: 'http_request_duration_seconds_count{job="donation-service",route="/donations",method="POST"}'
+        values: '0+1000x90'
+    promql_expr_test:
+      - expr: round(slo:donation_latency:slow_ratio_rate1h, 0.0001)
+        eval_time: 80m
+        exp_samples:
+          - value: 0.2
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DonationLatencyBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: donation-service
+              slo: latency
+              team: platform
+            exp_annotations:
+              summary: "Doações lentas: budget de latência sendo consumido 14x mais rápido"
+              description: "20% dos POST /donations acima de 300 ms na última hora (limite 14,4%)."
+              runbook_url: https://github.com/nantius/desafio5-fiap-devops/blob/main/docs/runbooks/donation-service-slo.md

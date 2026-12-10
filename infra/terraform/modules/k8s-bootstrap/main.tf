@@ -50,3 +50,29 @@ resource "kubernetes_secret" "database" {
 
   type = "Opaque"
 }
+
+# Datadog: namespace sem Pod Security "restricted" (o agente precisa de hostPort
+# e acesso ao kubelet) e Secret com a API key, que nunca passa pelo Git.
+resource "kubernetes_namespace" "datadog" {
+  metadata {
+    name = "datadog"
+    labels = {
+      "app.kubernetes.io/part-of" = "solidarytech"
+    }
+  }
+}
+
+resource "kubernetes_secret" "datadog" {
+  count = var.datadog_enabled ? 1 : 0
+
+  metadata {
+    name      = "datadog-secret"
+    namespace = kubernetes_namespace.datadog.metadata[0].name
+  }
+
+  data = {
+    "api-key" = var.datadog_api_key
+  }
+
+  type = "Opaque"
+}

@@ -1,0 +1,208 @@
+# SLOs do donation-service (caminho crítico). Definição formal: docs/sre/slo-donation-service.md
+#
+#   SLI 1 - Disponibilidade: fração das requisições em /donations que NÃO retornam 5xx.
+#           SLO 99,9% em janela móvel de 30 dias  -> error budget = 0,1% (~43 min/mês)
+#   SLI 2 - Latência: fração dos POST /donations (registro da doação) respondidos em até 300 ms.
+#           SLO 99% em janela móvel de 30 dias    -> error budget = 1%
+#
+# 4xx não consomem budget: são erros do cliente (payload inválido), não do serviço.
+# Alertas: multi-window, multi-burn-rate (Google SRE Workbook, cap. 5). A janela curta
+# confirma que o problema ainda está acontecendo, o que evita alerta de algo já resolvido.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slo-donation-service
+  labels:
+    app.kubernetes.io/part-of: solidarytech
+spec:
+  groups:
+    # ── Taxa de erro (SLI de disponibilidade) por janela ─────────────────────
+    - name: slo-donation-availability-sli
+      interval: 30s
+      rules:
+        - record: slo:donation_availability:error_ratio_rate5m
+          expr: |
+            (sum(rate(http_requests_total{job="donation-service",route="/donations",code=~"5.."}[5m])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="donation-service",route="/donations"}[5m]))
+        - record: slo:donation_availability:error_ratio_rate30m
+          expr: |
+            (sum(rate(http_requests_total{job="donation-service",route="/donations",code=~"5.."}[30m])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="donation-service",route="/donations"}[30m]))
+        - record: slo:donation_availability:error_ratio_rate1h
+          expr: |
+            (sum(rate(http_requests_total{job="donation-service",route="/donations",code=~"5.."}[1h])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="donation-service",route="/donations"}[1h]))
+        - record: slo:donation_availability:error_ratio_rate2h
+          expr: |
+            (sum(rate(http_requests_total{job="donation-service",route="/donations",code=~"5.."}[2h])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="donation-service",route="/donations"}[2h]))
+        - record: slo:donation_availability:error_ratio_rate6h
+          expr: |
+            (sum(rate(http_requests_total{job="donation-service",route="/donations",code=~"5.."}[6h])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="donation-service",route="/donations"}[6h]))
+        - record: slo:donation_availability:error_ratio_rate1d
+          expr: |
+            (sum(rate(http_requests_total{job="donation-service",route="/donations",code=~"5.."}[1d])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="donation-service",route="/donations"}[1d]))
+        - record: slo:donation_availability:error_ratio_rate3d
+          expr: |
+            (sum(rate(http_requests_total{job="donation-service",route="/donations",code=~"5.."}[3d])) or vector(0))
+            /
+            sum(rate(http_requests_total{job="donation-service",route="/donations"}[3d]))
+
+    # ── Fração de requisições lentas (SLI de latência) por janela ────────────
+    - name: slo-donation-latency-sli
+      interval: 30s
+      rules:
+        - record: slo:donation_latency:slow_ratio_rate5m
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="donation-service",route="/donations",method="POST",le="0.3"}[5m]))
+              /
+              sum(rate(http_request_duration_seconds_count{job="donation-service",route="/donations",method="POST"}[5m]))
+            )
+        - record: slo:donation_latency:slow_ratio_rate30m
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="donation-service",route="/donations",method="POST",le="0.3"}[30m]))
+              /
+              sum(rate(http_request_duration_seconds_count{job="donation-service",route="/donations",method="POST"}[30m]))
+            )
+        - record: slo:donation_latency:slow_ratio_rate1h
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="donation-service",route="/donations",method="POST",le="0.3"}[1h]))
+              /
+              sum(rate(http_request_duration_seconds_count{job="donation-service",route="/donations",method="POST"}[1h]))
+            )
+        - record: slo:donation_latency:slow_ratio_rate2h
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="donation-service",route="/donations",method="POST",le="0.3"}[2h]))
+              /
+              sum(rate(http_request_duration_seconds_count{job="donation-service",route="/donations",method="POST"}[2h]))
+            )
+        - record: slo:donation_latency:slow_ratio_rate6h
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="donation-service",route="/donations",method="POST",le="0.3"}[6h]))
+              /
+              sum(rate(http_request_duration_seconds_count{job="donation-service",route="/donations",method="POST"}[6h]))
+            )
+        - record: slo:donation_latency:slow_ratio_rate1d
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="donation-service",route="/donations",method="POST",le="0.3"}[1d]))
+              /
+              sum(rate(http_request_duration_seconds_count{job="donation-service",route="/donations",method="POST"}[1d]))
+            )
+        - record: slo:donation_latency:slow_ratio_rate3d
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="donation-service",route="/donations",method="POST",le="0.3"}[3d]))
+              /
+              sum(rate(http_request_duration_seconds_count{job="donation-service",route="/donations",method="POST"}[3d]))
+            )
+
+    # ── Error budget (janela de 30 dias) ─────────────────────────────────────
+    # Avaliado a cada 5 min: consultas de 30 dias são caras e mudam devagar.
+    - name: slo-donation-error-budget
+      interval: 5m
+      rules:
+        - record: slo:donation_availability:objective
+          expr: vector(0.999)
+        - record: slo:donation_latency:objective
+          expr: vector(0.99)
+        - record: slo:donation_availability:error_ratio_rate30d
+          expr: |
+            (sum(increase(http_requests_total{job="donation-service",route="/donations",code=~"5.."}[30d])) or vector(0))
+            /
+            sum(increase(http_requests_total{job="donation-service",route="/donations"}[30d]))
+        - record: slo:donation_latency:slow_ratio_rate30d
+          expr: |
+            1 - (
+              sum(increase(http_request_duration_seconds_bucket{job="donation-service",route="/donations",method="POST",le="0.3"}[30d]))
+              /
+              sum(increase(http_request_duration_seconds_count{job="donation-service",route="/donations",method="POST"}[30d]))
+            )
+        # 1 = budget intacto, 0 = esgotado, negativo = SLO violado.
+        - record: slo:donation_availability:error_budget_remaining
+          expr: 1 - (slo:donation_availability:error_ratio_rate30d / (1 - 0.999))
+        - record: slo:donation_latency:error_budget_remaining
+          expr: 1 - (slo:donation_latency:slow_ratio_rate30d / (1 - 0.99))
+
+    # ── Alertas de burn rate ─────────────────────────────────────────────────
+    # burn rate 1 = consome exatamente o budget em 30 dias.
+    #   14,4x por 1h  -> 2% do budget em 1 hora   -> page (agir já)
+    #   6x por 6h     -> 5% do budget em 6 horas  -> page
+    #   1x por 3d     -> 10% do budget em 3 dias  -> ticket (tendência)
+    - name: slo-donation-alerts
+      rules:
+        - alert: DonationAvailabilityBudgetBurnFast
+          expr: |
+            slo:donation_availability:error_ratio_rate1h > (14.4 * 0.001)
+            and
+            slo:donation_availability:error_ratio_rate5m > (14.4 * 0.001)
+          for: 2m
+          labels: { severity: critical, service: donation-service, slo: availability, team: platform }
+          annotations:
+            summary: "donation-service consumindo o error budget de disponibilidade 14x mais rápido que o sustentável"
+            description: "Taxa de erro 5xx na última hora: {{ $value | humanizePercentage }} (limite 1,44%). Nesse ritmo o budget mensal acaba em ~2 dias."
+            runbook_url: https://github.com/nantius/desafio5-fiap-devops/blob/main/docs/runbooks/donation-service-slo.md
+        - alert: DonationAvailabilityBudgetBurnSlow
+          expr: |
+            slo:donation_availability:error_ratio_rate6h > (6 * 0.001)
+            and
+            slo:donation_availability:error_ratio_rate30m > (6 * 0.001)
+          for: 15m
+          labels: { severity: critical, service: donation-service, slo: availability, team: platform }
+          annotations:
+            summary: "donation-service consumindo o error budget de disponibilidade 6x mais rápido que o sustentável"
+            description: "Taxa de erro 5xx nas últimas 6h: {{ $value | humanizePercentage }} (limite 0,6%)."
+            runbook_url: https://github.com/nantius/desafio5-fiap-devops/blob/main/docs/runbooks/donation-service-slo.md
+        - alert: DonationAvailabilityBudgetBurnTrend
+          expr: |
+            slo:donation_availability:error_ratio_rate3d > 0.001
+            and
+            slo:donation_availability:error_ratio_rate6h > 0.001
+          for: 1h
+          labels: { severity: warning, service: donation-service, slo: availability, team: platform }
+          annotations:
+            summary: "donation-service acima do SLO de disponibilidade nos últimos 3 dias"
+            description: "Taxa de erro 5xx em 3 dias: {{ $value | humanizePercentage }} (SLO permite 0,1%)."
+            runbook_url: https://github.com/nantius/desafio5-fiap-devops/blob/main/docs/runbooks/donation-service-slo.md
+        - alert: DonationLatencyBudgetBurnFast
+          expr: |
+            slo:donation_latency:slow_ratio_rate1h > (14.4 * 0.01)
+            and
+            slo:donation_latency:slow_ratio_rate5m > (14.4 * 0.01)
+          for: 2m
+          labels: { severity: critical, service: donation-service, slo: latency, team: platform }
+          annotations:
+            summary: "Doações lentas: budget de latência sendo consumido 14x mais rápido"
+            description: "{{ $value | humanizePercentage }} dos POST /donations acima de 300 ms na última hora (limite 14,4%)."
+            runbook_url: https://github.com/nantius/desafio5-fiap-devops/blob/main/docs/runbooks/donation-service-slo.md
+        - alert: DonationLatencyBudgetBurnSlow
+          expr: |
+            slo:donation_latency:slow_ratio_rate6h > (6 * 0.01)
+            and
+            slo:donation_latency:slow_ratio_rate30m > (6 * 0.01)
+          for: 15m
+          labels: { severity: critical, service: donation-service, slo: latency, team: platform }
+          annotations:
+            summary: "Doações lentas: budget de latência sendo consumido 6x mais rápido"
+            description: "{{ $value | humanizePercentage }} dos POST /donations acima de 300 ms nas últimas 6h (limite 6%)."
+            runbook_url: https://github.com/nantius/desafio5-fiap-devops/blob/main/docs/runbooks/donation-service-slo.md
+        - alert: DonationErrorBudgetExhausted
+          expr: slo:donation_availability:error_budget_remaining < 0
+          for: 10m
+          labels: { severity: warning, service: donation-service, slo: availability, team: platform }
+          annotations:
+            summary: "Error budget de disponibilidade do donation-service esgotado (30 dias)"
+            description: "Política de error budget: congelar deploys de funcionalidades e priorizar confiabilidade (docs/sre)."

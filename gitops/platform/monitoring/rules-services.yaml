@@ -1,0 +1,57 @@
+# Alertas de sintoma e de causa dos serviços (complementam os alertas de SLO).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: solidarytech-services
+  labels:
+    app.kubernetes.io/part-of: solidarytech
+spec:
+  groups:
+    - name: solidarytech-services
+      rules:
+        # Nenhuma réplica do caminho crítico respondendo ao scrape.
+        - alert: DonationServiceDown
+          expr: sum(up{job="donation-service"}) == 0 or absent(up{job="donation-service"})
+          for: 2m
+          labels: { severity: critical, service: donation-service, team: platform }
+          annotations:
+            summary: "donation-service sem nenhuma réplica disponível: doações paradas"
+            runbook_url: https://github.com/nantius/desafio5-fiap-devops/blob/main/docs/runbooks/donation-service-slo.md
+        # Doações são gravadas, mas o evento assíncrono (notificação à ONG) se perde.
+        - alert: DonationEventsNotPublished
+          expr: sum(rate(sqs_publish_failures_total{job="donation-service"}[5m])) > 0
+          for: 5m
+          labels: { severity: warning, service: donation-service, team: platform }
+          annotations:
+            summary: "donation-service falhando ao publicar eventos no SQS"
+            description: "As doações continuam sendo registradas; as notificações às ONGs ficam pendentes."
+        - alert: ServiceHighErrorRate
+          expr: |
+            (
+              sum by (job) (rate(http_requests_total{job=~"ngo-service|volunteer-service",code=~"5.."}[5m]))
+              /
+              sum by (job) (rate(http_requests_total{job=~"ngo-service|volunteer-service"}[5m]))
+            ) > 0.05
+          for: 10m
+          labels: { severity: warning, team: platform }
+          annotations:
+            summary: "{{ $labels.job }} com mais de 5% de respostas 5xx"
+        # Saturação: réplicas no limite do HPA não absorvem mais picos.
+        - alert: AutoscalerAtMaxReplicas
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{namespace=~"ngo-service|donation-service|volunteer-service"}
+            >= kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"ngo-service|donation-service|volunteer-service"}
+          for: 15m
+          labels: { severity: warning, team: platform }
+          annotations:
+            summary: "HPA {{ $labels.horizontalpodautoscaler }} no máximo de réplicas há 15 minutos"
+        - alert: ContainerMemoryNearLimit
+          expr: |
+            max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~"ngo-service|donation-service|volunteer-service",container!=""})
+            /
+            max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~"ngo-service|donation-service|volunteer-service",resource="memory"})
+            > 0.9
+          for: 10m
+          labels: { severity: warning, team: platform }
+          annotations:
+            summary: "{{ $labels.pod }} usando mais de 90% do limite de memória (risco de OOMKill)"

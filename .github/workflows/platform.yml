@@ -22,6 +22,7 @@ permissions:
 env:
   TRIVY_IMAGE: aquasec/trivy:0.77.0
   KUBECONFORM_IMAGE: ghcr.io/yannh/kubeconform:v0.8.0
+  PROMETHEUS_IMAGE: prom/prometheus:v3.16.0
 
 jobs:
   terraform:
@@ -65,24 +66,58 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: kustomize build + kubeconform
+      - name: kustomize build (serviços e plataforma)
         run: |
           mkdir -p rendered
-          for overlay in gitops/apps/*/overlays/*; do
-            out="rendered/$(echo "$overlay" | cut -d/ -f3,5 | tr / -).yaml"
-            kubectl kustomize "$overlay" > "$out"
-            echo "ok  $overlay -> $out"
+          for dir in gitops/apps/*/overlays/* gitops/platform/monitoring gitops/platform/loadgen gitops/platform/storage; do
+            out="rendered/$(echo "$dir" | cut -d/ -f2- | tr / -).yaml"
+            if [ -f "$dir/kustomization.yaml" ]; then kubectl kustomize "$dir" > "$out"; else cat "$dir"/*.yaml > "$out"; fi
+            echo "ok  $dir -> $out"
           done
-          # CRDs do ArgoCD (Application, AppProject) não têm schema no catálogo padrão.
+
+      - name: helm template (charts da plataforma com os values do repositório)
+        run: |
+          # Lê chart, versão e repositório das próprias Applications: o que é
+          # validado aqui é exatamente o que o ArgoCD vai instalar.
+          yq -o=json '.' gitops/clusters/prod/platform.yaml | jq -c 'select(.spec.sources) | .spec.sources[0]' |
+          while read -r src; do
+            chart=$(jq -r .chart <<<"$src"); repo=$(jq -r .repoURL <<<"$src"); ver=$(jq -r .targetRevision <<<"$src")
+            values=$(jq -r '.helm.valueFiles[0]' <<<"$src" | sed 's|^\$values/||')
+            mkdir -p rendered-helm
+            helm template "$chart" "$chart" --repo "$repo" --version "$ver" -f "$values" \
+              --namespace observability --kube-version 1.36.0 > "rendered-helm/$chart.yaml"
+            echo "ok  $chart $ver ($(grep -c '^kind:' "rendered-helm/$chart.yaml") recursos)"
+          done
+
+      - name: kubeconform
+        run: |
+          # CRDs (Application, PrometheusRule, ServiceMonitor...) não têm schema no catálogo padrão.
           docker run --rm -v "$PWD":/src -w /src "$KUBECONFORM_IMAGE" \
-            -strict -summary -ignore-missing-schemas rendered/ gitops/clusters/
+            -strict -summary -ignore-missing-schemas -kubernetes-version 1.36.0 rendered/ rendered-helm/ gitops/clusters/
+
+      - name: Teste das regras de SLO (promtool)
+        run: |
+          mkdir -p /tmp/rules
+          for f in gitops/platform/monitoring/rules-*.yaml; do yq '.spec' "$f" > "/tmp/rules/$(basename "$f")"; done
+          cp gitops/platform/monitoring/tests/*.test.yaml /tmp/rules/
+          docker run --rm -v /tmp/rules:/rules -w /rules --entrypoint promtool "$PROMETHEUS_IMAGE" check rules rules-slo.yaml rules-services.yaml
+          docker run --rm -v /tmp/rules:/rules -w /rules --entrypoint promtool "$PROMETHEUS_IMAGE" test rules slo.test.yaml
+
+      - name: Dashboards (JSON válido e uid único)
+        run: |
+          for f in gitops/platform/monitoring/dashboards/*.json; do jq -e '.uid and .title and (.panels | length > 0)' "$f" >/dev/null && echo "ok  $f"; done
+          test "$(jq -r .uid gitops/platform/monitoring/dashboards/*.json | sort | uniq -d)" = ""
 
       - name: Misconfigurações (Trivy config)
         run: |
+          # Bloqueia: manifestos próprios (serviços, monitoring, loadgen).
+          # Só reporta: charts de terceiros (ex.: o agente do Datadog precisa de privilégios no nó).
           docker run --rm -v "$PWD":/src -w /src "$TRIVY_IMAGE" config \
             --severity HIGH,CRITICAL --format sarif --output k8s.sarif rendered
           docker run --rm -v "$PWD":/src -w /src "$TRIVY_IMAGE" config \
             --severity HIGH,CRITICAL --exit-code 1 rendered
+          docker run --rm -v "$PWD":/src -w /src "$TRIVY_IMAGE" config \
+            --severity HIGH,CRITICAL --format table rendered-helm | grep -E 'Failures|Target|^rendered' || true
 
       - name: Envia SARIF
         if: always() && hashFiles('k8s.sarif') != ''

@@ -1,0 +1,68 @@
+# Datadog Agent (DaemonSet) + Cluster Agent: APM com traces distribuídos via
+# OTLP, logs e métricas de infraestrutura. O Watchdog (AIOps) analisa esses
+# dados automaticamente; os monitores ficam versionados em infra/terraform/datadog.
+#
+# A API key NÃO fica no Git: o Secret datadog-secret é criado pelo Terraform
+# (TF_VAR_datadog_api_key) no namespace datadog.
+datadog:
+  apiKeyExistingSecret: datadog-secret
+  site: datadoghq.com # sobrescrito na Application se a conta for de outro site
+  clusterName: solidarytech # sobrescrito por cluster na Application
+
+  tags:
+    - project:solidarytech
+    - costcenter:ngo-core
+    - team:platform
+
+  # EKS: o certificado do kubelet não é assinado pela CA do cluster.
+  kubelet:
+    tlsVerify: false
+
+  # Recebe traces OTLP dos serviços na porta 4317 do próprio nó
+  # (OTEL_EXPORTER_OTLP_ENDPOINT=http://$(HOST_IP):4317 nos Deployments).
+  otlp:
+    receiver:
+      protocols:
+        grpc:
+          enabled: true
+          endpoint: 0.0.0.0:4317
+          useHostPort: true
+        http:
+          enabled: false
+
+  apm:
+    portEnabled: true
+
+  logs:
+    enabled: true
+    containerCollectAll: true
+
+  # Restringe a coleta de logs aos namespaces da aplicação (custo de ingestão):
+  # o include tem precedência sobre o exclude "tudo".
+  containerIncludeLogs: "kube_namespace:ngo-service kube_namespace:donation-service kube_namespace:volunteer-service"
+  containerExcludeLogs: "kube_namespace:.*"
+
+  processAgent:
+    enabled: false
+    processCollection: false
+
+  networkMonitoring:
+    enabled: false
+
+agents:
+  containers:
+    agent:
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+        limits: { memory: 512Mi }
+    traceAgent:
+      resources:
+        requests: { cpu: 50m, memory: 96Mi }
+        limits: { memory: 256Mi }
+
+clusterAgent:
+  enabled: true
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }

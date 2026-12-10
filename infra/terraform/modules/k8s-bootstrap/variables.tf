@@ -17,3 +17,13 @@ variable "database_urls" {
   type        = map(string)
   sensitive   = true
 }
+
+variable "datadog_enabled" {
+  description = "Cria o Secret com a API key do Datadog (variável separada: count não aceita valores sensíveis)."
+  type        = bool
+}
+
+variable "datadog_api_key" {
+  type      = string
+  sensitive = true
+}

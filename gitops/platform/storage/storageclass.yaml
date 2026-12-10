@@ -1,0 +1,16 @@
+# StorageClass padrão do cluster: gp3 (20% mais barato que gp2 e com 3.000 IOPS
+# base independente do tamanho). As tags FinOps dos volumes vêm do
+# extraVolumeTags do driver EBS CSI (Terraform).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+volumeBindingMode: WaitForFirstConsumer # cria o volume na AZ do pod
+reclaimPolicy: Delete
+allowVolumeExpansion: true

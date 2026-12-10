@@ -126,6 +126,9 @@ module "k8s_bootstrap" {
     "donation-service" = module.rds.connection_urls["donation"]
   }
 
+  datadog_enabled = nonsensitive(var.datadog_api_key != "")
+  datadog_api_key = var.datadog_api_key
+
   depends_on = [module.eks]
 }
 
