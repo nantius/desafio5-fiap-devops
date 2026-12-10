@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # ---------- Build ----------
-FROM golang:1.23-alpine3.20 AS builder
+FROM golang:1.27.5 AS builder
 WORKDIR /src
 
 # Camada de dependências em cache: só invalida quando go.mod/go.sum mudam.
@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # ---------- Runtime ----------
 # distroless/static: sem shell e sem gerenciador de pacotes (superfície de ataque mínima);
 # a tag :nonroot já define o usuário 65532.
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 WORKDIR /app
 COPY --from=builder /out/donation-service /app/donation-service
 

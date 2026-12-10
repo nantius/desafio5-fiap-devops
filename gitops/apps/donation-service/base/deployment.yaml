@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: donation-service
+spec:
+  # Sem "replicas": quem controla é o HPA (evita o ArgoCD brigar com o autoscaling).
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # caminho crítico: nunca reduz capacidade durante o deploy
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: donation-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: donation-service
+        app.kubernetes.io/part-of: solidarytech
+        tier: critical
+    spec:
+      serviceAccountName: donation-service
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30 # > 20s do graceful shutdown do serviço
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      # Réplicas em nós e AZs diferentes: a perda de um nó ou de uma AZ não derruba as doações.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: donation-service
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: donation-service
+      containers:
+        - name: donation-service
+          image: donation-service # substituída pelo kustomize (images:)
+          ports:
+            - name: http
+              containerPort: 8082
+          env:
+            - name: PORT
+              value: "8082"
+            # Traces vão para o Datadog Agent do próprio nó (DaemonSet, porta OTLP 4317).
+            - name: HOST_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://$(HOST_IP):4317
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database # criado pelo Terraform (módulo k8s-bootstrap)
+                  key: DATABASE_URL
+          envFrom:
+            - configMapRef:
+                name: aws-resources # AWS_REGION, AWS_SQS_URL (Terraform)
+            - configMapRef:
+                name: telemetry
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          resources:
+            # Valores iniciais; revisados no rightsizing (docs/finops).
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

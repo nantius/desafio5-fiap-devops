@@ -1,0 +1,70 @@
+# Uma Application por serviço. O ArgoCD aplica o overlay "prod" e corrige
+# qualquer alteração feita à mão no cluster (selfHeal).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: donation-service
+  namespace: argocd
+  labels: { app.kubernetes.io/part-of: solidarytech, tier: critical }
+  finalizers: ["resources-finalizer.argocd.argoproj.io"]
+spec:
+  project: solidarytech
+  source:
+    repoURL: https://github.com/nantius/desafio5-fiap-devops
+    targetRevision: main
+    path: gitops/apps/donation-service/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: donation-service
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: ["PruneLast=true"]
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ngo-service
+  namespace: argocd
+  labels: { app.kubernetes.io/part-of: solidarytech, tier: standard }
+  finalizers: ["resources-finalizer.argocd.argoproj.io"]
+spec:
+  project: solidarytech
+  source:
+    repoURL: https://github.com/nantius/desafio5-fiap-devops
+    targetRevision: main
+    path: gitops/apps/ngo-service/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ngo-service
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: ["PruneLast=true"]
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: volunteer-service
+  namespace: argocd
+  labels: { app.kubernetes.io/part-of: solidarytech, tier: standard }
+  finalizers: ["resources-finalizer.argocd.argoproj.io"]
+spec:
+  project: solidarytech
+  source:
+    repoURL: https://github.com/nantius/desafio5-fiap-devops
+    targetRevision: main
+    path: gitops/apps/volunteer-service/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: volunteer-service
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: ["PruneLast=true"]
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

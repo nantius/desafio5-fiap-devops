@@ -1,0 +1,25 @@
+# Igual ao do cluster prod: o ambiente espelho tem as mesmas restrições.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: solidarytech
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Microsserviços da SolidaryTech (DR / warm standby)
+  sourceRepos:
+    - https://github.com/nantius/desafio5-fiap-devops
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: ngo-service
+    - server: https://kubernetes.default.svc
+      namespace: donation-service
+    - server: https://kubernetes.default.svc
+      namespace: volunteer-service
+  clusterResourceWhitelist: []
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange

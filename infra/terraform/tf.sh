@@ -27,6 +27,15 @@ bucket="solidarytech-tfstate-${account}-${region}"
 # "init -reconfigure" nem arrisca aplicar no state errado.
 export TF_DATA_DIR=".terraform-${stack}"
 
+# A API do EKS só aceita o IP público de quem executa (o ArgoCD roda dentro do
+# cluster e não precisa do endpoint público). Para liberar outros IPs:
+#   TF_VAR_eks_public_access_cidrs='["1.2.3.4/32","5.6.7.8/32"]' ./tf.sh prod apply
+if [[ -z ${TF_VAR_eks_public_access_cidrs:-} ]]; then
+  my_ip=$(curl -fsS --max-time 10 https://checkip.amazonaws.com | tr -d '[:space:]')
+  [[ $my_ip =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "não foi possível detectar o IP público" >&2; exit 1; }
+  export TF_VAR_eks_public_access_cidrs="[\"${my_ip}/32\"]"
+fi
+
 # -var-file só é aceito por alguns subcomandos; TF_CLI_ARGS_<cmd> injeta apenas neles.
 varfile="-var-file=envs/${stack}.tfvars"
 for cmd in plan apply destroy import refresh console; do
@@ -40,5 +49,5 @@ terraform init -input=false -reconfigure \
   -backend-config="encrypt=true" \
   -backend-config="use_lockfile=true" >/dev/null
 
-echo ">> stack=${stack} region=${region} state=s3://${bucket}/platform/${stack}.tfstate" >&2
+echo ">> stack=${stack} region=${region} state=s3://${bucket}/platform/${stack}.tfstate eks_api=${TF_VAR_eks_public_access_cidrs}" >&2
 terraform "$@"

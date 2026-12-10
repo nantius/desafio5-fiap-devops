@@ -1,0 +1,9 @@
+# Exceções de segurança aceitas conscientemente. Cada item precisa de justificativa.
+# Achados que não estão aqui continuam visíveis na aba Security do GitHub.
+misconfigurations:
+  - id: AWS-0040 # só existe um cluster EKS no código (modules/eks)
+    statement: >-
+      Endpoint público da API do EKS habilitado, mas restrito ao IP de quem opera
+      (public_access_cidrs, validação proíbe 0.0.0.0/0). Sem ele, Terraform e kubectl
+      só funcionariam por VPN/bastion dentro da VPC, o que não existe no laboratório
+      AWS Academy. O ArgoCD roda dentro do cluster e usa o endpoint privado.

@@ -1,0 +1,92 @@
+name: platform (Terraform + GitOps)
+
+# Valida a infraestrutura e os manifestos a cada alteração:
+#   - Terraform: fmt, validate e misconfigurações (Trivy config)
+#   - GitOps: kustomize build de todos os overlays + validação de schema (kubeconform)
+#             + misconfigurações de Kubernetes (Trivy config)
+# O apply do Terraform é manual (./infra/terraform/tf.sh): as credenciais do
+# AWS Academy expiram a cada sessão e cada apply gera custo.
+
+on:
+  push:
+    branches: [main]
+    paths: [infra/**, gitops/**, .github/workflows/platform.yml]
+  pull_request:
+    paths: [infra/**, gitops/**, .github/workflows/platform.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  KUBECONFORM_IMAGE: ghcr.io/yannh/kubeconform:v0.8.0
+
+jobs:
+  terraform:
+    name: Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.16"
+
+      - name: fmt
+        run: terraform -chdir=infra/terraform fmt -recursive -check -diff
+
+      - name: validate
+        run: |
+          for root in bootstrap platform; do
+            terraform -chdir=infra/terraform/$root init -backend=false -input=false
+            terraform -chdir=infra/terraform/$root validate
+          done
+
+      - name: Misconfigurações (Trivy config)
+        run: |
+          # HIGH aparecem na aba Security; CRITICAL bloqueia (exceções justificadas em .trivyignore.yaml).
+          docker run --rm -v "$PWD":/src -w /src "$TRIVY_IMAGE" config --ignorefile .trivyignore.yaml \
+            --severity HIGH,CRITICAL --format sarif --output iac.sarif infra/terraform
+          docker run --rm -v "$PWD":/src -w /src "$TRIVY_IMAGE" config --ignorefile .trivyignore.yaml \
+            --severity CRITICAL --exit-code 1 infra/terraform
+
+      - name: Envia SARIF
+        if: always() && hashFiles('iac.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: iac.sarif
+          category: iac-terraform
+
+  gitops:
+    name: Manifestos Kubernetes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: kustomize build + kubeconform
+        run: |
+          mkdir -p rendered
+          for overlay in gitops/apps/*/overlays/*; do
+            out="rendered/$(echo "$overlay" | cut -d/ -f3,5 | tr / -).yaml"
+            kubectl kustomize "$overlay" > "$out"
+            echo "ok  $overlay -> $out"
+          done
+          # CRDs do ArgoCD (Application, AppProject) não têm schema no catálogo padrão.
+          docker run --rm -v "$PWD":/src -w /src "$KUBECONFORM_IMAGE" \
+            -strict -summary -ignore-missing-schemas rendered/ gitops/clusters/
+
+      - name: Misconfigurações (Trivy config)
+        run: |
+          docker run --rm -v "$PWD":/src -w /src "$TRIVY_IMAGE" config \
+            --severity HIGH,CRITICAL --format sarif --output k8s.sarif rendered
+          docker run --rm -v "$PWD":/src -w /src "$TRIVY_IMAGE" config \
+            --severity HIGH,CRITICAL --exit-code 1 rendered
+
+      - name: Envia SARIF
+        if: always() && hashFiles('k8s.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: k8s.sarif
+          category: iac-kubernetes

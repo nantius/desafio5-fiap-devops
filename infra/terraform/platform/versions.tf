@@ -1,5 +1,6 @@
 terraform {
   required_version = ">= 1.10.0" # use_lockfile (lock nativo no S3)
+  # (setup-terraform no CI usa ~1.16, a mesma versão local)
 
   required_providers {
     aws        = { source = "hashicorp/aws", version = "~> 5.80" }

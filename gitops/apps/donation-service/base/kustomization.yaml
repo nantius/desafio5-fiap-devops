@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - deployment.yaml
+  - service.yaml
+  - policies.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: donation-service
+      tags.datadoghq.com/service: donation-service
+    includeTemplates: true
+
+# Gerado com sufixo de hash: alterar um valor dispara rollout automático.
+configMapGenerator:
+  - name: telemetry
+    literals:
+      - OTEL_SERVICE_NAME=donation-service
+      - OTEL_RESOURCE_ATTRIBUTES=service.namespace=solidarytech
+      - OTEL_TRACES_SAMPLER=parentbased_traceidratio
+      - OTEL_TRACES_SAMPLER_ARG=1.0
+      - LOG_LEVEL=INFO
+
+# newTag é atualizado pelo pipeline de CI a cada build na main.
+images:
+  - name: donation-service
+    newName: 244662933707.dkr.ecr.us-east-1.amazonaws.com/solidarytech/donation-service
+    newTag: bootstrap

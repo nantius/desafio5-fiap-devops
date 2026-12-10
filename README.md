@@ -13,8 +13,9 @@ Plataforma de microsserviços da SolidaryTech (ONGs, doações e voluntários) c
 ```text
 apps/           código, Dockerfiles e testes dos 3 serviços
 local/          ambiente local (docker compose): scripts de init e smoke test
-infra/          Terraform (AWS)                       [em construção]
-gitops/         manifestos Kubernetes e ArgoCD        [em construção]
+infra/          Terraform (AWS): ver infra/terraform/README.md
+gitops/         manifestos Kubernetes (kustomize) e Applications do ArgoCD
+.github/        pipelines CI/CD com DevSecOps
 observability/  dashboards, alertas, SLOs, Datadog    [em construção]
 docs/           SRE, FinOps, PCN/DR, ITSM e relatório
 ```

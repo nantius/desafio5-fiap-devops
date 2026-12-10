@@ -19,7 +19,6 @@ variable "private_subnet_ids" {
 variable "public_access_cidrs" {
   description = "CIDRs que podem acessar o endpoint público da API do cluster."
   type        = list(string)
-  default     = ["0.0.0.0/0"]
 }
 
 variable "control_plane_log_types" {

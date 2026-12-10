@@ -103,8 +103,13 @@ variable "kubernetes_version" {
 }
 
 variable "eks_public_access_cidrs" {
-  type    = list(string)
-  default = ["0.0.0.0/0"]
+  description = "IPs autorizados na API pública do EKS (o tf.sh preenche com o IP de quem executa)."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.eks_public_access_cidrs) > 0 && !contains(var.eks_public_access_cidrs, "0.0.0.0/0")
+    error_message = "Informe CIDRs específicos; a API do cluster não pode ficar aberta para 0.0.0.0/0."
+  }
 }
 
 variable "node_instance_types" {

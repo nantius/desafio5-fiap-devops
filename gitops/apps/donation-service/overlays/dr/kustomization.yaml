@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Ambiente espelho (us-west-2). Mesma versão da imagem que o prod, puxada da
+# cópia replicada no ECR da região de DR.
+namespace: donation-service
+
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      tags.datadoghq.com/env: production
+    includeTemplates: true
+
+configMapGenerator:
+  - name: telemetry
+    behavior: merge
+    literals:
+      - OTEL_RESOURCE_ATTRIBUTES=service.namespace=solidarytech,deployment.environment=production,cloud.region=us-west-2
+
+images:
+  - name: 244662933707.dkr.ecr.us-east-1.amazonaws.com/solidarytech/donation-service
+    newName: 244662933707.dkr.ecr.us-west-2.amazonaws.com/solidarytech/donation-service

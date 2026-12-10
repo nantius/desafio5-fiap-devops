@@ -1,0 +1,31 @@
+name: volunteer-service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/volunteer-service/**
+      - .github/workflows/volunteer-service.yml
+      - .github/workflows/_service-pipeline.yml
+  pull_request:
+    paths:
+      - apps/volunteer-service/**
+      - .github/workflows/volunteer-service.yml
+      - .github/workflows/_service-pipeline.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+  security-events: write
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_service-pipeline.yml
+    with:
+      service: volunteer-service
+      language: python
+    secrets: inherit

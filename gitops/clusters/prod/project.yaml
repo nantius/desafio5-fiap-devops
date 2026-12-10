@@ -1,0 +1,27 @@
+# Projeto dos serviços de negócio: só pode ler este repositório e só pode
+# implantar nos namespaces dos serviços, sem recursos de escopo de cluster.
+# Uma Application mal configurada não consegue, por exemplo, alterar o kube-system.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: solidarytech
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Microsserviços da SolidaryTech
+  sourceRepos:
+    - https://github.com/nantius/desafio5-fiap-devops
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: ngo-service
+    - server: https://kubernetes.default.svc
+      namespace: donation-service
+    - server: https://kubernetes.default.svc
+      namespace: volunteer-service
+  clusterResourceWhitelist: []
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange

@@ -13,10 +13,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aws/aws-sdk-go/aws"
-	"github.com/aws/aws-sdk-go/aws/session"
-	"github.com/aws/aws-sdk-go/service/sqs"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	_ "github.com/jackc/pgx/v4/stdlib"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws"
 	"github.com/joho/godotenv"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -43,7 +44,7 @@ type Donation struct {
 
 type App struct {
 	DB          *sql.DB
-	SqsSvc      *sqs.SQS
+	SqsSvc      *sqs.Client
 	SqsQueueURL string
 }
 
@@ -85,20 +86,18 @@ func main() {
 	cancel()
 	slog.Info("Conectado ao PostgreSQL")
 
-	var sqsSvc *sqs.SQS
+	var sqsSvc *sqs.Client
 	queueURL := os.Getenv("AWS_SQS_URL")
 	region := os.Getenv("AWS_REGION")
 	if queueURL != "" && region != "" {
-		cfg := &aws.Config{Region: aws.String(region)}
-		// AWS_ENDPOINT_URL só é usado em ambiente local (LocalStack); na AWS fica vazio.
-		if endpoint := os.Getenv("AWS_ENDPOINT_URL"); endpoint != "" {
-			cfg.Endpoint = aws.String(endpoint)
-		}
-		sess, err := session.NewSession(cfg)
+		// Credenciais pela cadeia padrão (no EKS: role do nó via IMDS).
+		// AWS_ENDPOINT_URL (LocalStack, só no ambiente local) é lido pelo próprio SDK.
+		cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(region))
 		if err != nil {
-			fatal("Erro ao criar sessão AWS", err)
+			fatal("Erro ao carregar configuração AWS", err)
 		}
-		sqsSvc = sqs.New(sess)
+		otelaws.AppendMiddlewares(&cfg.APIOptions) // span por chamada AWS no trace distribuído
+		sqsSvc = sqs.NewFromConfig(cfg)
 		slog.Info("Integração com AWS SQS ativada")
 	}
 
@@ -221,7 +220,9 @@ func (a *App) createDonation(w http.ResponseWriter, r *http.Request) {
 
 	if a.SqsSvc != nil {
 		// Publicação assíncrona: não bloqueia nem falha a doação já gravada.
-		go a.sendNotificationEvent(trace.SpanContextFromContext(ctx), d)
+		// Usa contexto próprio de propósito: o da requisição é cancelado assim que
+		// a resposta é enviada, o que abortaria a publicação. O trace é ligado por link.
+		go a.sendNotificationEvent(trace.SpanContextFromContext(ctx), d) //nolint:gosec // G118: desacoplamento proposital, ver comentário acima
 	}
 
 	w.WriteHeader(http.StatusCreated)
@@ -272,7 +273,7 @@ func (a *App) sendNotificationEvent(parent trace.SpanContext, d Donation) {
 		span.SetStatus(codes.Error, "marshal")
 		return
 	}
-	_, err = a.SqsSvc.SendMessageWithContext(ctx, &sqs.SendMessageInput{
+	_, err = a.SqsSvc.SendMessage(ctx, &sqs.SendMessageInput{
 		MessageBody: aws.String(string(body)),
 		QueueUrl:    aws.String(a.SqsQueueURL),
 	})
