@@ -6,9 +6,12 @@
 
 # Terraform
 **/.terraform/*
+**/.terraform-*/
 *.tfstate
 *.tfstate.*
+# tfvars locais podem conter segredos; os de envs/ são versionados (sem segredos).
 *.tfvars
+!**/envs/*.tfvars
 !*.tfvars.example
 crash.log
 *.tfplan

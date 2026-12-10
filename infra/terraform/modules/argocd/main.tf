@@ -1,0 +1,77 @@
+# Instala o ArgoCD e uma única Application "root" (padrão app-of-apps).
+# Daqui em diante, tudo o que roda no cluster (serviços, observabilidade,
+# Velero) é declarado no Git e sincronizado pelo ArgoCD. Não há kubectl apply manual.
+
+terraform {
+  required_providers {
+    helm = { source = "hashicorp/helm" }
+  }
+}
+
+resource "helm_release" "argocd" {
+  name             = "argocd"
+  repository       = "https://argoproj.github.io/argo-helm"
+  chart            = "argo-cd"
+  version          = var.argocd_chart_version
+  namespace        = var.namespace
+  create_namespace = true
+  wait             = true
+  timeout          = 600
+
+  values = [yamlencode({
+    # Acesso à UI por port-forward; sem Dex (login com o usuário admin).
+    dex = { enabled = false }
+    configs = {
+      params = { "server.insecure" = true }
+    }
+    server = {
+      service = { type = "ClusterIP" }
+      metrics = { enabled = true }
+    }
+    controller = {
+      metrics = { enabled = true }
+    }
+    repoServer = {
+      metrics = { enabled = true }
+    }
+  })]
+}
+
+# O chart argocd-apps cria a Application depois que as CRDs do ArgoCD existem
+# (um kubernetes_manifest falharia no plan, antes das CRDs).
+resource "helm_release" "root_app" {
+  name       = "argocd-root"
+  repository = "https://argoproj.github.io/argo-helm"
+  chart      = "argocd-apps"
+  version    = var.argocd_apps_chart_version
+  namespace  = var.namespace
+
+  values = [yamlencode({
+    applications = {
+      root = {
+        namespace  = var.namespace
+        project    = "default"
+        finalizers = ["resources-finalizer.argocd.argoproj.io"]
+        source = {
+          repoURL        = var.repo_url
+          targetRevision = var.repo_revision
+          path           = var.root_path
+          directory      = { recurse = true }
+        }
+        destination = {
+          server    = "https://kubernetes.default.svc"
+          namespace = var.namespace
+        }
+        syncPolicy = {
+          automated = { prune = true, selfHeal = true }
+          retry = {
+            limit   = 5
+            backoff = { duration = "10s", factor = 2, maxDuration = "3m" }
+          }
+        }
+      }
+    }
+  })]
+
+  depends_on = [helm_release.argocd]
+}
