@@ -82,7 +82,7 @@ jobs:
         if: inputs.language == 'python'
         run: |
           pip install -r requirements-dev.txt pytest-cov
-          pytest -q --cov=. --cov-report=term --cov-report=xml
+          python -m pytest -q --cov=. --cov-report=term --cov-report=xml
 
       - name: Publica cobertura
         if: always()
