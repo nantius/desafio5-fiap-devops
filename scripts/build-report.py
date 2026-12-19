@@ -112,7 +112,7 @@ def main():
     # instala no próprio container antes de gerar o PDF.
     pandoc = ("apk add --no-cache font-dejavu >/dev/null && fc-cache -f >/dev/null && "
               "pandoc relatorio.md -o relatorio.pdf --pdf-engine=xelatex --toc --toc-depth=2 "
-              "-V papersize=a4 -V geometry:margin=1.8cm -V fontsize=9pt -V 'mainfont=DejaVu Sans' "
+              "-V papersize=a4 -V geometry:margin=1.8cm -V fontsize=10pt -V 'mainfont=DejaVu Sans' "
               "-V 'monofont=DejaVu Sans Mono' -V colorlinks=true -V linkcolor=blue "
               "--syntax-highlighting=tango")
     run(["docker", "run", "--rm", "-v", f"{BUILD}:/data", "-w", "/data", "--entrypoint", "sh",
