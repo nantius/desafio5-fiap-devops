@@ -9,6 +9,7 @@ resources:
   - servicemonitors.yaml
   - rules-slo.yaml
   - rules-services.yaml
+  - rules-dr.yaml
 
 # O sidecar do Grafana carrega todo ConfigMap com o label grafana_dashboard=1.
 configMapGenerator:

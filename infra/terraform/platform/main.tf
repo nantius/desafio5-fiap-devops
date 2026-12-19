@@ -36,21 +36,27 @@ module "rds" {
   allowed_security_group_ids = [module.eks.cluster_security_group_id]
 
   databases = {
+    # restore_source_arn: no failover (stack dr), restaura do backup replicado em vez de criar vazio.
     ngo = {
-      service        = "ngo-service"
-      db_name        = "ngo_db"
-      username       = "ngo_user"
-      instance_class = var.rds_instance_class
-      multi_az       = false
+      service            = "ngo-service"
+      db_name            = "ngo_db"
+      username           = "ngo_user"
+      instance_class     = var.rds_instance_class
+      multi_az           = false
+      restore_source_arn = lookup(var.restore_backup_arns, "ngo", null)
     }
     donation = {
-      service        = "donation-service"
-      db_name        = "donation_db"
-      username       = "donation_user"
-      instance_class = var.rds_instance_class
-      multi_az       = var.donation_db_multi_az
+      service            = "donation-service"
+      db_name            = "donation_db"
+      username           = "donation_user"
+      instance_class     = var.rds_instance_class
+      multi_az           = var.donation_db_multi_az
+      restore_source_arn = lookup(var.restore_backup_arns, "donation", null)
     }
   }
+
+  # No failover, restaura os bancos a partir dos backups replicados (chave KMS da região de DR).
+  kms_key_id = length(var.restore_backup_arns) > 0 ? data.aws_kms_alias.rds_dr[0].target_key_arn : null
 
   backup_retention_days = var.rds_backup_retention_days
   deletion_protection   = var.deletion_protection
@@ -63,12 +69,33 @@ module "sqs" {
   name = "${local.name}-donations"
 }
 
+# Mesmo nome nas duas regiões. No stack prod a tabela tem réplica global na região de DR;
+# o stack dr usa essa réplica (dynamodb_table_exists_in_region = true) em vez de criar outra.
 module "dynamodb" {
   source = "../modules/dynamodb"
+  count  = var.dynamodb_table_exists_in_region ? 0 : 1
 
-  # Mesmo nome nas duas regiões: mantém aberta a opção de DynamoDB Global Table.
-  table_name          = "${local.slug}-volunteers"
+  table_name          = local.dynamodb_table_name
   deletion_protection = var.deletion_protection
+  replica_regions     = var.enable_dynamodb_replica ? [var.backup_region] : []
+}
+
+# Backups do RDS replicados para a região de DR (só no stack prod).
+module "rds_backup_replication" {
+  source    = "../modules/rds-backup-replication"
+  count     = var.enable_rds_backup_replication ? 1 : 0
+  providers = { aws = aws.backup }
+
+  name                    = local.slug
+  source_db_instance_arns = { for k, v in module.rds.instances : k => v.arn }
+  retention_days          = var.rds_backup_retention_days
+}
+
+# Chave KMS criada pelo stack prod na região de DR (lookup pela API da própria região
+# de DR: o failover não depende de ler o state de us-east-1).
+data "aws_kms_alias" "rds_dr" {
+  count = length(var.restore_backup_arns) > 0 ? 1 : 0
+  name  = "alias/${local.slug}-rds-dr"
 }
 
 # ── Recursos únicos da conta (apenas no stack prod) ──────────────────────────
@@ -116,7 +143,7 @@ module "k8s_bootstrap" {
     }
     "volunteer-service" = {
       AWS_REGION         = var.region
-      AWS_DYNAMODB_TABLE = module.dynamodb.table_name
+      AWS_DYNAMODB_TABLE = local.dynamodb_table_name
     }
   }
 

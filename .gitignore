@@ -36,3 +36,7 @@ Thumbs.db
 
 # Arquivos temporários de verificação local
 .tmp-*
+
+# Relatório: o PDF é gerado por scripts/build-report.py; entra no Git só na versão final
+docs/relatorio/.build/
+docs/relatorio/relatorio.pdf

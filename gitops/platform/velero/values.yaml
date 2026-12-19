@@ -1,0 +1,82 @@
+# Velero: backup do estado do cluster (manifestos + volumes) para um bucket S3 em
+# OUTRA região (us-west-2). Se us-east-1 ficar indisponível, o cluster de DR restaura
+# a partir deste bucket. Dados de negócio (RDS, DynamoDB) têm replicação própria
+# (docs/dr); o Velero cobre o que está dentro do cluster: Secrets, ConfigMaps e os
+# volumes do Prometheus e do Loki.
+#
+# AWS Academy: sem IRSA, o Velero usa as credenciais do nó (LabRole) via IMDS.
+# Em conta normal: IRSA/Pod Identity com uma role só de S3 (menor privilégio).
+
+initContainers:
+  - name: velero-plugin-for-aws
+    image: velero/velero-plugin-for-aws:v1.15.0
+    imagePullPolicy: IfNotPresent
+    volumeMounts:
+      - mountPath: /target
+        name: plugins
+
+credentials:
+  useSecret: false
+
+configuration:
+  backupStorageLocation:
+    - name: default
+      provider: aws
+      bucket: solidarytech-velero-244662933707 # criado pelo Terraform (módulo backup-bucket)
+      prefix: backups
+      config:
+        region: us-west-2
+  # Conteúdo dos volumes vai para o S3 (kopia/node-agent), não para snapshots EBS:
+  # snapshots EBS ficam na região do volume e não serviriam para o DR.
+  volumeSnapshotLocation: []
+  defaultVolumesToFsBackup: true
+  features: ""
+
+snapshotsEnabled: false
+deployNodeAgent: true
+
+nodeAgent:
+  resources:
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+resources:
+  requests: { cpu: 20m, memory: 96Mi }
+  limits: { memory: 384Mi }
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    additionalLabels:
+      release: kube-prometheus-stack
+
+# O job pós-instalação do chart baixa a imagem do kubectl; usar a mesma versão do cluster.
+upgradeCRDs: true
+cleanUpCRDs: false
+
+schedules:
+  # A cada hora: estado das aplicações (Secrets/ConfigMaps/Deployments). Barato e rápido.
+  hourly-apps:
+    schedule: "0 * * * *"
+    useOwnerReferencesInBackup: false
+    template:
+      ttl: 72h0m0s
+      includedNamespaces:
+        - ngo-service
+        - donation-service
+        - volunteer-service
+        - self-healing
+      defaultVolumesToFsBackup: false
+  # Diário (03h em Brasília): todos os namespaces de aplicação e observabilidade, com volumes.
+  daily-cluster:
+    schedule: "0 6 * * *"
+    useOwnerReferencesInBackup: false
+    template:
+      ttl: 168h0m0s
+      excludedNamespaces:
+        - kube-system
+        - kube-public
+        - kube-node-lease
+        - velero
+      defaultVolumesToFsBackup: true

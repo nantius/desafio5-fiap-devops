@@ -6,6 +6,9 @@ region                  = "us-west-2"
 backup_region           = "us-west-2"
 create_shared_resources = false # ECR (replicado) e bucket do Velero já vêm do stack prod
 
+# A tabela de voluntários já existe aqui como réplica global criada pelo stack prod.
+dynamodb_table_exists_in_region = true
+
 vpc_cidr = "10.1.0.0/16" # faixa distinta da primária (permite peering)
 
 node_instance_types = ["t3.large"]

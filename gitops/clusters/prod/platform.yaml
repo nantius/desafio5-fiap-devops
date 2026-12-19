@@ -156,3 +156,27 @@ spec:
   destination: { server: "https://kubernetes.default.svc", namespace: loadgen }
   syncPolicy:
     automated: { prune: true, selfHeal: true }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: velero
+  namespace: argocd
+  finalizers: ["resources-finalizer.argocd.argoproj.io"]
+spec:
+  project: default
+  sources:
+    - repoURL: https://vmware-tanzu.github.io/helm-charts
+      chart: velero
+      targetRevision: 12.2.5
+      helm:
+        releaseName: velero
+        valueFiles: [$values/gitops/platform/velero/values.yaml]
+    - repoURL: https://github.com/nantius/desafio5-fiap-devops
+      targetRevision: main
+      ref: values
+  destination: { server: "https://kubernetes.default.svc", namespace: velero }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    retry: { limit: 5, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }

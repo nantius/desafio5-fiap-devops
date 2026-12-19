@@ -54,8 +54,9 @@ spec:
             httpGet: { path: /ready, port: http }
             periodSeconds: 5
           resources:
-            requests: { cpu: 10m, memory: 16Mi }
-            limits: { cpu: 100m, memory: 64Mi }
+            # Medido ~2 MiB (docs/finops/rightsizing.md).
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { cpu: 100m, memory: 32Mi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -27,7 +27,12 @@ output "sqs_dlq_url" {
 }
 
 output "dynamodb_table" {
-  value = module.dynamodb.table_name
+  value = local.dynamodb_table_name
+}
+
+output "rds_replicated_backups" {
+  description = "Backups do RDS replicados para a região de DR (evidência do RPO)."
+  value       = try(module.rds_backup_replication[0].replicated_backups, {})
 }
 
 output "velero_bucket" {

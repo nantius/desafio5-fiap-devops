@@ -36,6 +36,26 @@ if [[ -z ${TF_VAR_eks_public_access_cidrs:-} ]]; then
   export TF_VAR_eks_public_access_cidrs="[\"${my_ip}/32\"]"
 fi
 
+# Failover: no stack dr, os bancos são restaurados a partir dos backups replicados
+# (descobertos pela API da própria região de DR, sem ler o state de us-east-1, que
+# pode estar indisponível). RESTORE=false cria bancos vazios (simulado/teste).
+if [[ $stack == dr && ${RESTORE:-true} == true && -z ${TF_VAR_restore_backup_arns:-} && $1 =~ ^(plan|apply)$ ]]; then
+  arns="{"
+  for db in ngo donation; do
+    arn=$(aws rds describe-db-instance-automated-backups --region "$region" \
+      --db-instance-identifier "solidarytech-prod-${db}" \
+      --query 'DBInstanceAutomatedBackups[0].DBInstanceAutomatedBackupsArn' --output text 2>/dev/null || true)
+    if [[ -n $arn && $arn != None ]]; then arns+="\"${db}\":\"${arn}\","; fi
+  done
+  arns="${arns%,}}"
+  if [[ $arns == "{}" ]]; then
+    echo ">> AVISO: nenhum backup replicado de solidarytech-prod-* encontrado em ${region}: os bancos serão criados VAZIOS." >&2
+  else
+    echo ">> restaurando bancos de backups replicados: ${arns}" >&2
+    export TF_VAR_restore_backup_arns="$arns"
+  fi
+fi
+
 # -var-file só é aceito por alguns subcomandos; TF_CLI_ARGS_<cmd> injeta apenas neles.
 varfile="-var-file=envs/${stack}.tfvars"
 for cmd in plan apply destroy import refresh console; do

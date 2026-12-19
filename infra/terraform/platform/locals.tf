@@ -32,4 +32,6 @@ locals {
 
   # Cada item vira repositório ECR (solidarytech/<nome>) e namespace no cluster.
   services = ["ngo-service", "donation-service", "volunteer-service", "self-healing"]
+
+  dynamodb_table_name = "${local.slug}-volunteers"
 }

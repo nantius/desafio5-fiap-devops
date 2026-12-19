@@ -64,12 +64,14 @@ spec:
             timeoutSeconds: 3 # /ready consulta o DynamoDB (DescribeTable)
             failureThreshold: 2
           resources:
+            # Rightsizing (docs/finops/rightsizing.md): medido ~79 MiB e ~10% de 1 vCPU a 80 req/s
+            # (boto3 + OTel ocupam mais memória que o ngo-service).
             requests:
-              cpu: 100m
-              memory: 192Mi # boto3 + OTel ocupam mais memória que o ngo-service
+              cpu: 50m
+              memory: 112Mi
             limits:
-              cpu: 500m
-              memory: 384Mi
+              cpu: 250m
+              memory: 224Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -1,0 +1,34 @@
+# Alertas de DR: backup do cluster (Velero). Um backup que falha em silêncio só é
+# descoberto no dia do desastre, então a ausência de backup recente também alerta.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: dr-velero
+  labels:
+    app.kubernetes.io/part-of: solidarytech
+spec:
+  groups:
+    - name: dr-velero
+      rules:
+        - alert: VeleroBackupFailed
+          expr: increase(velero_backup_failure_total{schedule=~"hourly-apps|daily-cluster"}[1h]) > 0
+          labels: { severity: warning, team: platform, area: dr }
+          annotations:
+            summary: "Backup do Velero falhou ({{ $labels.schedule }})"
+            description: "Verifique: velero backup describe --details. RPO do estado do cluster em risco."
+        - alert: VeleroBackupTooOld
+          expr: |
+            time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule="hourly-apps"}) > 3 * 3600
+            or
+            time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule="daily-cluster"}) > 30 * 3600
+          for: 10m
+          labels: { severity: warning, team: platform, area: dr }
+          annotations:
+            summary: "Sem backup bem-sucedido recente do Velero ({{ $labels.schedule }})"
+            description: "hourly-apps: limite 3 h; daily-cluster: limite 30 h."
+        - alert: VeleroBackupLocationUnavailable
+          expr: velero_backup_storage_location_available == 0 or absent(velero_backup_storage_location_available)
+          for: 15m
+          labels: { severity: critical, team: platform, area: dr }
+          annotations:
+            summary: "Velero não consegue acessar o bucket de backup em us-west-2"

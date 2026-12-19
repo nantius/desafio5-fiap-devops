@@ -67,6 +67,27 @@ $(./infra/terraform/tf.sh prod output -raw kubeconfig_command)
 ./infra/terraform/tf.sh prod destroy
 ```
 
+## Disaster Recovery dos dados
+
+| Flag (`envs/prod.tfvars`) | O que cria | Módulo |
+|---|---|---|
+| `enable_rds_backup_replication = true` | Replica os backups automáticos (snapshots + logs) de `ngo_db` e `donation_db` para us-west-2, com chave KMS própria | `rds-backup-replication` |
+| `enable_dynamodb_replica = true` | Réplica global da tabela de voluntários em us-west-2 | `dynamodb` |
+
+No stack `dr`, o `tf.sh` descobre os backups replicados (pela API da região de DR, sem ler o state de us-east-1) e restaura os bancos a partir deles; `RESTORE=false` cria bancos vazios. Ver docs/dr/estrategia-dr.md.
+
+## Segredos (nunca no Git)
+
+Passados por variável de ambiente no `apply`; viram Secrets do Kubernetes pelo módulo `k8s-bootstrap`:
+
+| Variável | Uso |
+|---|---|
+| `TF_VAR_datadog_api_key` | Datadog Agent (APM, logs) |
+| `TF_VAR_discord_webhook_url` | Alertmanager e self-healing (notificações) |
+| `TF_VAR_github_token` | self-healing dispara o workflow de rollback (permissão *Contents: read/write*, só neste repositório) |
+
+Sem eles o ambiente sobe normalmente: o Datadog fica sem chave, as notificações usam um placeholder e o self-healing roda em simulação.
+
 ## Decisões e limitações do AWS Academy
 
 - **IAM:** a conta não permite criar roles. A `LabRole` é usada pelo EKS e pelos nós, e os pods acessam SQS, DynamoDB e S3 com as credenciais do nó (IMDSv2 com hop limit 2). Em uma conta normal, cada serviço teria a própria role via IRSA ou EKS Pod Identity, com acesso apenas à sua fila ou tabela.

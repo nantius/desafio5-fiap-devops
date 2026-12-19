@@ -1,0 +1,13 @@
+# Cluster de DR (warm standby): apenas LÊ o bucket (restauração). Não agenda backups
+# nem escreve no bucket da região primária.
+configuration:
+  backupStorageLocation:
+    - name: default
+      provider: aws
+      bucket: solidarytech-velero-244662933707
+      prefix: backups
+      accessMode: ReadOnly
+      config:
+        region: us-west-2
+
+schedules: null

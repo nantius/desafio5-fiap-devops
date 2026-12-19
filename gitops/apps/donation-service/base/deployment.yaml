@@ -84,13 +84,15 @@ spec:
             timeoutSeconds: 2
             failureThreshold: 2
           resources:
-            # Valores iniciais; revisados no rightsizing (docs/finops).
+            # Rightsizing (docs/finops/rightsizing.md): medido ~13 MiB e ~8% de 1 vCPU a 80 req/s.
+            # Request = uso típico + margem do tracing; limit de memória = ~4x o uso (OOMKill só em vazamento).
+            # O request de CPU também é o denominador do HPA (70%).
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 48Mi
             limits:
-              cpu: 500m
-              memory: 128Mi
+              cpu: 250m
+              memory: 96Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

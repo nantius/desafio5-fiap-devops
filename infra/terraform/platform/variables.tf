@@ -198,6 +198,32 @@ variable "datadog_api_key" {
   default     = ""
 }
 
+# ── Disaster Recovery dos dados ──────────────────────────────────────────────
+
+variable "enable_rds_backup_replication" {
+  description = "Replica os backups automáticos do RDS para a região de DR (stack prod). Cria uma chave KMS na região de destino."
+  type        = bool
+  default     = false
+}
+
+variable "enable_dynamodb_replica" {
+  description = "Cria réplica global da tabela de voluntários na região de DR (stack prod)."
+  type        = bool
+  default     = false
+}
+
+variable "dynamodb_table_exists_in_region" {
+  description = "true no stack dr: a tabela já existe como réplica global, não criar outra."
+  type        = bool
+  default     = false
+}
+
+variable "restore_backup_arns" {
+  description = "Nome do banco (ngo, donation) => ARN do backup replicado. Preenchido pelo tf.sh no stack dr; vazio cria bancos vazios."
+  type        = map(string)
+  default     = {}
+}
+
 # ── Alertas e self-healing ───────────────────────────────────────────────────
 
 variable "github_token" {

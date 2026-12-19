@@ -4,6 +4,10 @@ region                  = "us-east-1"
 backup_region           = "us-west-2"
 create_shared_resources = true
 
+# DR dos dados: backups do RDS e tabela do DynamoDB replicados para us-west-2.
+enable_rds_backup_replication = true
+enable_dynamodb_replica       = true
+
 vpc_cidr = "10.0.0.0/16"
 
 # 2 nós t3.large (2 vCPU / 8 GiB): serviços + Prometheus/Grafana/Loki + Datadog + ArgoCD.

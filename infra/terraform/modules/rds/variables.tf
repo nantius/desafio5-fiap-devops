@@ -23,14 +23,21 @@ variable "engine_major_version" {
 }
 
 variable "databases" {
-  description = "Uma instância por chave."
+  description = "Uma instância por chave. restore_source_arn (opcional): ARN de backups automáticos replicados; se informado, a instância é restaurada ao último ponto disponível."
   type = map(object({
-    service        = string
-    db_name        = string
-    username       = string
-    instance_class = string
-    multi_az       = bool
+    service            = string
+    db_name            = string
+    username           = string
+    instance_class     = string
+    multi_az           = bool
+    restore_source_arn = optional(string)
   }))
+}
+
+variable "kms_key_id" {
+  description = "Chave KMS do storage. Obrigatória ao restaurar de um backup replicado (a chave da região de DR)."
+  type        = string
+  default     = null
 }
 
 variable "allocated_storage_gb" {

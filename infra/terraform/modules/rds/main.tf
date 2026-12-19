@@ -71,10 +71,20 @@ resource "aws_db_instance" "this" {
   max_allocated_storage = var.max_allocated_storage_gb
   storage_type          = "gp3"
   storage_encrypted     = true
+  kms_key_id            = var.kms_key_id
 
-  db_name  = each.value.db_name
-  username = each.value.username
+  # Ao restaurar, banco e usuário vêm do backup; a senha nova (gerada aqui) é aplicada depois.
+  db_name  = each.value.restore_source_arn == null ? each.value.db_name : null
+  username = each.value.restore_source_arn == null ? each.value.username : null
   password = random_password.db[each.key].result
+
+  dynamic "restore_to_point_in_time" {
+    for_each = each.value.restore_source_arn == null ? [] : [each.value.restore_source_arn]
+    content {
+      source_db_instance_automated_backups_arn = restore_to_point_in_time.value
+      use_latest_restorable_time               = true
+    }
+  }
 
   db_subnet_group_name   = aws_db_subnet_group.this.name
   vpc_security_group_ids = [aws_security_group.rds.id]
