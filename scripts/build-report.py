@@ -64,7 +64,8 @@ def render_mermaid(text, name):
         except Exception as e:  # noqa: BLE001
             print(f"AVISO: diagrama {name}-{count} não renderizado ({e}); mantido como código.")
             return m.group(0)
-        return f"\n![]({png.name}){{ width=100% }}\n"
+        # Altura limitada (proporção mantida): diagramas altos não empurram a página inteira.
+        return f"\n![]({png.name}){{ width=100% height=55% }}\n"
 
     return re.sub(r"```mermaid\n(.*?)```", repl, text, flags=re.S)
 
