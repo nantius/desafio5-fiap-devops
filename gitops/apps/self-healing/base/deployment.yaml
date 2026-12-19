@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: self-healing
+spec:
+  replicas: 1 # o cooldown fica em memória; uma réplica evita ações duplicadas
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: self-healing
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: self-healing
+        app.kubernetes.io/part-of: solidarytech
+        tier: standard
+    spec:
+      serviceAccountName: self-healing
+      automountServiceAccountToken: false # não precisa falar com a API do Kubernetes
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: self-healing
+          image: self-healing
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: GITHUB_REPO
+              value: nantius/desafio5-fiap-devops
+            - name: HEAL_ALERTS
+              value: DonationAvailabilityBudgetBurnFast,DonationLatencyBudgetBurnFast,DonationServiceDown
+            - name: HEAL_SERVICES
+              value: donation-service,ngo-service,volunteer-service
+            - name: COOLDOWN
+              value: 30m
+          envFrom:
+            - secretRef:
+                name: self-healing-secrets # GITHUB_TOKEN e DISCORD_WEBHOOK_URL (Terraform)
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

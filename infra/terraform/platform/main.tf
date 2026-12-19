@@ -129,6 +129,9 @@ module "k8s_bootstrap" {
   datadog_enabled = nonsensitive(var.datadog_api_key != "")
   datadog_api_key = var.datadog_api_key
 
+  github_token        = var.github_token
+  discord_webhook_url = var.discord_webhook_url
+
   depends_on = [module.eks]
 }
 

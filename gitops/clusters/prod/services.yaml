@@ -68,3 +68,26 @@ spec:
     retry:
       limit: 5
       backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: self-healing
+  namespace: argocd
+  labels: { app.kubernetes.io/part-of: solidarytech, tier: standard }
+  finalizers: ["resources-finalizer.argocd.argoproj.io"]
+spec:
+  project: solidarytech
+  source:
+    repoURL: https://github.com/nantius/desafio5-fiap-devops
+    targetRevision: main
+    path: gitops/apps/self-healing/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: self-healing
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: ["PruneLast=true"]
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

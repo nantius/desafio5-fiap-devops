@@ -19,6 +19,8 @@ spec:
       namespace: donation-service
     - server: https://kubernetes.default.svc
       namespace: volunteer-service
+    - server: https://kubernetes.default.svc
+      namespace: self-healing
   clusterResourceWhitelist: []
   namespaceResourceBlacklist:
     - group: ""

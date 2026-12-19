@@ -47,8 +47,13 @@ alertmanager:
     resources:
       requests: { cpu: 10m, memory: 64Mi }
       limits: { memory: 128Mi }
-  # Roteamento: alertas críticos de SLO vão para o receptor de incidentes
-  # (webhook do self-healing / notificação). Ver docs/itsm.
+    # Monta o Secret com a URL do webhook do Discord (criado pelo Terraform, fora do Git)
+    # em /etc/alertmanager/secrets/alertmanager-discord/url.
+    secrets: [alertmanager-discord]
+  # Fluxo de alertas (ver docs/itsm):
+  #   warning/critical da SolidaryTech (team=platform) -> Discord (notificação, com "resolvido")
+  #   critical -> também o serviço self-healing, que reverte o último deploy se for recente
+  # Sem templates customizados: este bloco passa pelo "tpl" do Helm e "{{ }}" seria interpretado.
   config:
     route:
       receiver: "null"
@@ -58,11 +63,24 @@ alertmanager:
       repeat_interval: 4h
       routes:
         - receiver: "null"
-          matchers: ['alertname = "Watchdog"']
-        - receiver: "null"
-          matchers: ['alertname = "InfoInhibitor"']
+          matchers: ['alertname =~ "Watchdog|InfoInhibitor"']
+        - receiver: oncall
+          matchers: ['severity = "critical"', 'team = "platform"']
+        - receiver: notify
+          matchers: ['team = "platform"']
     receivers:
       - name: "null"
+      - name: notify
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/url
+            send_resolved: true
+      - name: oncall
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/url
+            send_resolved: true
+        webhook_configs:
+          - url: http://self-healing.self-healing.svc.cluster.local/alert
+            send_resolved: false
     inhibit_rules:
       # Se o serviço inteiro está fora, não envia também os alertas de burn rate.
       - source_matchers: ['alertname = "DonationServiceDown"']

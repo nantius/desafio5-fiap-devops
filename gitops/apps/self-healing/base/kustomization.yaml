@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - deployment.yaml
+  - service.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: self-healing
+    includeTemplates: true
+
+images:
+  - name: self-healing
+    newName: 244662933707.dkr.ecr.us-east-1.amazonaws.com/solidarytech/self-healing
+    newTag: bootstrap

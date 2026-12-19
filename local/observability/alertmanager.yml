@@ -1,0 +1,27 @@
+# Alertmanager local: mesma lógica do cluster (gitops/platform/kube-prometheus-stack/values.yaml),
+# com o webhook do self-healing apontando para o container local (em DRY_RUN).
+# Para ver as mensagens no Discord, exporte DISCORD_WEBHOOK_URL antes do "compose up":
+# o self-healing avisa a cada ação (o Alertmanager local não envia ao Discord).
+route:
+  receiver: "null"
+  group_by: [alertname, service]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+  routes:
+    - receiver: "null"
+      matchers: ['alertname =~ "Watchdog|InfoInhibitor"']
+    - receiver: oncall
+      matchers: ['severity = "critical"', 'team = "platform"']
+
+receivers:
+  - name: "null"
+  - name: oncall
+    webhook_configs:
+      - url: http://self-healing:8080/alert
+        send_resolved: false
+
+inhibit_rules:
+  - source_matchers: ['alertname = "DonationServiceDown"']
+    target_matchers: ['service = "donation-service"', 'alertname =~ "Donation.*Burn.*"']
+    equal: [service]

@@ -30,5 +30,6 @@ locals {
     DRRole      = var.stack == "prod" ? "primary" : "standby"
   }
 
-  services = ["ngo-service", "donation-service", "volunteer-service"]
+  # Cada item vira repositório ECR (solidarytech/<nome>) e namespace no cluster.
+  services = ["ngo-service", "donation-service", "volunteer-service", "self-healing"]
 }

@@ -1,0 +1,143 @@
+name: self-heal (rollback GitOps)
+
+# Primeira resposta automática a um incidente: reverter o último deploy do serviço.
+#
+# Gatilho: repository_dispatch enviado pelo serviço self-healing (no cluster) quando
+# o Alertmanager dispara um alerta crítico de SLO. Também pode ser executado à mão
+# (workflow_dispatch), por exemplo na demonstração.
+#
+# Segurança da decisão: só reverte se o último deploy do serviço for recente
+# (max_age_minutes). Um incidente sem deploy recente tem outra causa (banco, rede,
+# região) e exige um humano: o workflow não faz nada e registra o motivo.
+#
+# O rollback é um `git revert` do commit "deploy(<serviço>): sha-...". O ArgoCD
+# detecta o commit e aplica a imagem anterior. Nada é alterado direto no cluster.
+
+on:
+  repository_dispatch:
+    types: [self-heal]
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Serviço a reverter
+        required: true
+        type: choice
+        options: [donation-service, ngo-service, volunteer-service]
+      max_age_minutes:
+        description: Idade máxima do último deploy para reverter automaticamente
+        required: false
+        default: "60"
+      dry_run:
+        description: Apenas informa o que faria
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gitops-write # mesma fila dos commits de deploy
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Reverter último deploy
+    runs-on: ubuntu-latest
+    env:
+      # No nível do job para poder ser testado no "if" do passo (opcional: sem o secret, não avisa).
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolver e validar o serviço
+        id: input
+        env:
+          SERVICE_EVENT: ${{ github.event.client_payload.service }}
+          SERVICE_INPUT: ${{ inputs.service }}
+          ALERT: ${{ github.event.client_payload.alert }}
+          MAX_AGE_INPUT: ${{ inputs.max_age_minutes }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+        run: |
+          service="${SERVICE_EVENT:-$SERVICE_INPUT}"
+          case "$service" in
+            donation-service|ngo-service|volunteer-service) ;;
+            *) echo "::error::serviço inválido: '$service'"; exit 1 ;;
+          esac
+          max_age="${MAX_AGE_INPUT:-60}"
+          [[ "$max_age" =~ ^[0-9]+$ ]] || { echo "::error::max_age_minutes inválido"; exit 1; }
+          {
+            echo "service=$service"
+            echo "max_age=$max_age"
+            echo "dry_run=${DRY_RUN_INPUT:-false}"
+            echo "alert=${ALERT:-manual}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Localizar o último deploy
+        id: deploy
+        env:
+          SERVICE: ${{ steps.input.outputs.service }}
+          MAX_AGE: ${{ steps.input.outputs.max_age }}
+        run: |
+          sha=$(git log -n1 --format=%H --grep="^deploy(${SERVICE}):" main)
+          if [ -z "$sha" ]; then
+            { echo "action=none"; echo "reason=nenhum commit de deploy encontrado para ${SERVICE}"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          age_min=$(( ( $(date +%s) - $(git show -s --format=%ct "$sha") ) / 60 ))
+          subject=$(git show -s --format=%s "$sha")
+
+          if [ -n "$(git log -n1 --format=%H --grep="This reverts commit ${sha}" main)" ]; then
+            { echo "action=none"; echo "reason=o deploy '${subject}' já foi revertido"; } >> "$GITHUB_OUTPUT"
+          elif [ "$age_min" -gt "$MAX_AGE" ]; then
+            { echo "action=none"; echo "reason=último deploy há ${age_min} min (limite ${MAX_AGE} min): causa provável fora do deploy, escalar para um humano"; } >> "$GITHUB_OUTPUT"
+          else
+            { echo "action=revert"; echo "sha=$sha"; echo "reason=revertendo '${subject}' (há ${age_min} min)"; } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Reverter o deploy
+        if: steps.deploy.outputs.action == 'revert' && steps.input.outputs.dry_run != 'true'
+        env:
+          SHA: ${{ steps.deploy.outputs.sha }}
+          SERVICE: ${{ steps.input.outputs.service }}
+          ALERT: ${{ steps.input.outputs.alert }}
+        run: |
+          git config user.name "self-healing[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git revert --no-edit "$SHA"
+          git commit --amend -q -m "rollback(${SERVICE}): reverte ${SHA:0:7} por alerta ${ALERT} [skip ci]" -m "This reverts commit ${SHA}."
+          for _ in 1 2 3 4 5; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1
+
+      - name: Resumo
+        id: summary
+        env:
+          SERVICE: ${{ steps.input.outputs.service }}
+          ALERT: ${{ steps.input.outputs.alert }}
+          ACTION: ${{ steps.deploy.outputs.action }}
+          REASON: ${{ steps.deploy.outputs.reason }}
+          DRY_RUN: ${{ steps.input.outputs.dry_run }}
+        run: |
+          if [ "$ACTION" = "revert" ] && [ "$DRY_RUN" != "true" ]; then
+            msg="✅ **Rollback executado** em \`${SERVICE}\` (alerta \`${ALERT}\`): ${REASON}. O ArgoCD está aplicando a versão anterior."
+          elif [ "$ACTION" = "revert" ]; then
+            msg="🧪 **Simulação**: reverteria \`${SERVICE}\`: ${REASON}."
+          else
+            msg="⚠️ **Sem rollback** em \`${SERVICE}\` (alerta \`${ALERT}\`): ${REASON}."
+          fi
+          echo "$msg" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "msg<<EOF"; echo "$msg"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+      - name: Avisar no Discord (opcional)
+        if: always() && env.DISCORD_WEBHOOK_URL != ''
+        env:
+          MSG: ${{ steps.summary.outputs.msg }}
+        run: |
+          jq -n --arg c "$MSG" '{username:"SolidaryTech Self-Healing", content:$c}' |
+            curl -fsS -H 'Content-Type: application/json' -d @- "$DISCORD_WEBHOOK_URL" || echo "::warning::falha ao avisar no Discord"

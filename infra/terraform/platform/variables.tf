@@ -198,6 +198,22 @@ variable "datadog_api_key" {
   default     = ""
 }
 
+# ── Alertas e self-healing ───────────────────────────────────────────────────
+
+variable "github_token" {
+  description = "Token fine-grained (Contents: read/write no repositório) para o self-healing disparar o rollback. Use TF_VAR_github_token."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "discord_webhook_url" {
+  description = "URL do webhook do canal de alertas no Discord. Use TF_VAR_discord_webhook_url."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 # ── Orçamento ────────────────────────────────────────────────────────────────
 
 variable "enable_budget" {

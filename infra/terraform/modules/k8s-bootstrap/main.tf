@@ -51,6 +51,48 @@ resource "kubernetes_secret" "database" {
   type = "Opaque"
 }
 
+# Segredos de alertas e de self-healing (nunca passam pelo Git).
+# O namespace do self-healing já existe (var.namespaces). O de observabilidade é
+# criado aqui porque o Secret do Alertmanager precisa existir antes da stack
+# (o ArgoCD usa CreateNamespace=true, que reaproveita o namespace existente).
+resource "kubernetes_secret" "self_healing" {
+  metadata {
+    name      = "self-healing-secrets"
+    namespace = kubernetes_namespace.this["self-healing"].metadata[0].name
+  }
+
+  data = {
+    GITHUB_TOKEN        = var.github_token
+    DISCORD_WEBHOOK_URL = var.discord_webhook_url
+  }
+
+  type = "Opaque"
+}
+
+resource "kubernetes_namespace" "observability" {
+  metadata {
+    name = "observability"
+    labels = {
+      "app.kubernetes.io/part-of" = "solidarytech"
+    }
+  }
+}
+
+# O Alertmanager lê o arquivo ao carregar a configuração e recusa subir se ele
+# não existir; sem URL configurada usamos um placeholder válido (o envio só falha com 404).
+resource "kubernetes_secret" "alertmanager_discord" {
+  metadata {
+    name      = "alertmanager-discord"
+    namespace = kubernetes_namespace.observability.metadata[0].name
+  }
+
+  data = {
+    url = var.discord_webhook_url != "" ? var.discord_webhook_url : "https://discord.com/api/webhooks/0/not-configured"
+  }
+
+  type = "Opaque"
+}
+
 # Datadog: namespace sem Pod Security "restricted" (o agente precisa de hostPort
 # e acesso ao kubelet) e Secret com a API key, que nunca passa pelo Git.
 resource "kubernetes_namespace" "datadog" {

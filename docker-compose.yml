@@ -129,6 +129,30 @@ services:
       rules-sync:
         condition: service_completed_successfully
 
+  alertmanager:
+    profiles: [observability]
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./local/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+
+  # Executa a primeira resposta ao incidente. Local: DRY_RUN (não chama o GitHub).
+  self-healing:
+    profiles: [observability]
+    build: ./apps/self-healing
+    image: solidarytech/self-healing:local
+    environment:
+      DRY_RUN: "true"
+      GITHUB_REPO: nantius/desafio5-fiap-devops
+      COOLDOWN: 2m
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+    ports:
+      - "8084:8080"
+
   grafana:
     profiles: [observability]
     image: grafana/grafana:13.4.0

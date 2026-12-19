@@ -1,0 +1,31 @@
+name: self-healing
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/self-healing/**
+      - .github/workflows/self-healing.yml
+      - .github/workflows/_service-pipeline.yml
+  pull_request:
+    paths:
+      - apps/self-healing/**
+      - .github/workflows/self-healing.yml
+      - .github/workflows/_service-pipeline.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+  security-events: write
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_service-pipeline.yml
+    with:
+      service: self-healing
+      language: go
+    secrets: inherit

@@ -77,6 +77,7 @@ jobs:
 
       - name: helm template (charts da plataforma com os values do repositório)
         run: |
+          # shellcheck disable=SC2016  # "$values" é texto literal do ArgoCD, não variável do shell
           # Lê chart, versão e repositório das próprias Applications: o que é
           # validado aqui é exatamente o que o ArgoCD vai instalar.
           yq -o=json '.' gitops/clusters/prod/platform.yaml | jq -c 'select(.spec.sources) | .spec.sources[0]' |
@@ -102,6 +103,15 @@ jobs:
           cp gitops/platform/monitoring/tests/*.test.yaml /tmp/rules/
           docker run --rm -v /tmp/rules:/rules -w /rules --entrypoint promtool "$PROMETHEUS_IMAGE" check rules rules-slo.yaml rules-services.yaml
           docker run --rm -v /tmp/rules:/rules -w /rules --entrypoint promtool "$PROMETHEUS_IMAGE" test rules slo.test.yaml
+
+      - name: Configuração do Alertmanager (amtool)
+        run: |
+          # Mesmo caminho do Secret montado no cluster; o conteúdo aqui é fictício.
+          mkdir -p /tmp/am/secrets/alertmanager-discord
+          echo "https://discord.com/api/webhooks/0/teste" > /tmp/am/secrets/alertmanager-discord/url
+          yq '.alertmanager.config' gitops/platform/kube-prometheus-stack/values.yaml > /tmp/am/alertmanager.yml
+          docker run --rm -v /tmp/am:/etc/alertmanager --entrypoint amtool prom/alertmanager:v0.35.1 \
+            check-config /etc/alertmanager/alertmanager.yml
 
       - name: Dashboards (JSON válido e uid único)
         run: |

@@ -31,7 +31,9 @@ if not DATABASE_URL:
     sys.exit(1)
 
 try:
-    pool = SimpleConnectionPool(1, 10, dsn=DATABASE_URL)
+    # connect_timeout: com o banco fora do ar, falha em 3 s em vez de segurar a thread
+    # do gunicorn até o timeout do cliente (a readiness já tira o pod do Service).
+    pool = SimpleConnectionPool(1, 10, dsn=DATABASE_URL, connect_timeout=3)
     log.info("Pool de conexões com o PostgreSQL (ngo-service) inicializado.")
 except Exception as e:
     log.critical(f"Erro ao conectar ao PostgreSQL: {e}")
