@@ -17,9 +17,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	_ "github.com/jackc/pgx/v4/stdlib"
-	"go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws"
 	"github.com/joho/godotenv"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
@@ -85,6 +85,14 @@ func main() {
 	}
 	cancel()
 	slog.Info("Conectado ao PostgreSQL")
+
+	schemaCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	if err := ensureSchema(schemaCtx, db); err != nil {
+		cancel()
+		fatal("Erro ao aplicar o schema do banco", err)
+	}
+	cancel()
+	slog.Info("Schema do banco verificado")
 
 	var sqsSvc *sqs.Client
 	queueURL := os.Getenv("AWS_SQS_URL")

@@ -98,6 +98,12 @@ jobs:
             # Causalidade: o alerta já estava ativo ANTES do deploy; reverter não corrige a causa
             # (caso real do primeiro deploy: o deploy era o conserto, não o defeito).
             { echo "action=none"; echo "reason=o incidente começou às $(date -u -d "$STARTS_AT" +%H:%M) UTC, ANTES do deploy '${subject}': o deploy não é a causa, escalar para um humano"; } >> "$GITHUB_OUTPUT"
+          elif ! prev_tag=$(git show "${sha}^:gitops/apps/${SERVICE}/base/kustomization.yaml" 2>/dev/null \
+                 | sed -n 's/^[[:space:]]*newTag:[[:space:]]*//p' | head -1) \
+               || [ -z "$prev_tag" ] || [ "$prev_tag" = "bootstrap" ]; then
+            # Reverter levaria a uma imagem que nunca existiu no ECR (tag inicial "bootstrap"):
+            # o rollback derrubaria os pods que ainda estão de pé (caso real do primeiro deploy).
+            { echo "action=none"; echo "reason=o deploy '${subject}' é o primeiro do serviço: não há versão anterior válida (tag '${prev_tag:-?}'), escalar para um humano"; } >> "$GITHUB_OUTPUT"
           elif [ "$age_min" -gt "$MAX_AGE" ]; then
             { echo "action=none"; echo "reason=último deploy há ${age_min} min (limite ${MAX_AGE} min): causa provável fora do deploy, escalar para um humano"; } >> "$GITHUB_OUTPUT"
           else

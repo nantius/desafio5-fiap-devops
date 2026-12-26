@@ -23,9 +23,38 @@ def ctx(monkeypatch):
 
     with patch("psycopg2.pool.SimpleConnectionPool", return_value=pool):
         module = importlib.import_module("app")
+        # O import já aplicou o schema; cada teste começa com os mocks limpos.
+        executed = [c.args[0] for c in cur.execute.call_args_list]
+        assert any("CREATE TABLE IF NOT EXISTS ngos" in s for s in executed)
+        conn.reset_mock()
+        cur.reset_mock()
+        pool.reset_mock()
         module.pool = pool
         module.app.config["TESTING"] = True
         yield module.app.test_client(), pool, conn, cur
+
+
+def test_ensure_schema_commits_under_lock(ctx):
+    _, pool, conn, cur = ctx
+    import app as module
+
+    module.ensure_schema()
+    first = cur.execute.call_args_list[0]
+    assert "pg_advisory_xact_lock" in first.args[0]
+    assert "ON CONFLICT (email) DO NOTHING" in cur.execute.call_args_list[1].args[0]
+    conn.commit.assert_called_once()
+    pool.putconn.assert_called_with(conn)
+
+
+def test_ensure_schema_rolls_back_on_error(ctx):
+    _, pool, conn, cur = ctx
+    import app as module
+
+    cur.execute.side_effect = RuntimeError("permission denied")
+    with pytest.raises(RuntimeError):
+        module.ensure_schema()
+    conn.rollback.assert_called_once()
+    pool.putconn.assert_called_with(conn)
 
 
 def test_health(ctx):

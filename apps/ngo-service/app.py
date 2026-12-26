@@ -39,6 +39,35 @@ except Exception as e:
     log.critical(f"Erro ao conectar ao PostgreSQL: {e}")
     sys.exit(1)
 
+# Mesmo script do docker-compose local; idempotente (IF NOT EXISTS / ON CONFLICT),
+# então roda a cada inicialização e cria o schema num RDS novo (primeiro deploy ou DR).
+SCHEMA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "db", "init.sql")
+SCHEMA_LOCK_ID = 727002  # serializa a migração entre réplicas que sobem juntas
+
+
+def ensure_schema():
+    with open(SCHEMA_FILE, encoding="utf-8") as f:
+        schema_sql = f.read()
+    conn = pool.getconn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(%s)", (SCHEMA_LOCK_ID,))
+            cur.execute(schema_sql)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        pool.putconn(conn)
+
+
+try:
+    ensure_schema()
+    log.info("Schema do banco verificado.")
+except Exception as e:
+    log.critical(f"Erro ao aplicar o schema do banco: {e}")
+    sys.exit(1)
+
 
 @app.route('/health')
 def health():

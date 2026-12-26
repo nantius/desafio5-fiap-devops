@@ -25,6 +25,7 @@ RUN groupadd --system --gid 10001 app && \
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
 COPY --chown=app:app app.py telemetry.py ./
+COPY --chown=app:app db/init.sql ./db/init.sql
 
 USER 10001:10001
 EXPOSE 8081
