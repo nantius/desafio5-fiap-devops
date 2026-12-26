@@ -1,0 +1,65 @@
+# Teste unitário dos alertas de DR do Velero (promtool test rules).
+# Os rótulos "schedule" são os reais do cluster (nome completo do Schedule, com o
+# prefixo "velero-"); um teste com o nome curto deixaria o alerta mudo, como já ocorreu.
+rule_files:
+  - rules-dr.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # 1) Backup recusado na validação (caso real: bucket inacessível durante o reset do lab).
+  - interval: 1m
+    input_series:
+      - series: 'velero_backup_validation_failure_total{schedule="velero-hourly-apps"}'
+        values: '0 0 0 0 0 1 1 1 1 1 1 1 1 1 1'
+      - series: 'velero_backup_failure_total{schedule="velero-hourly-apps"}'
+        values: '0x14'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: VeleroBackupFailed
+        exp_alerts:
+          - exp_labels:
+              schedule: velero-hourly-apps
+              severity: warning
+              team: platform
+              area: dr
+            exp_annotations:
+              summary: "Backup do Velero falhou (velero-hourly-apps)"
+              description: "Verifique: velero backup describe --details. RPO do estado do cluster em risco."
+
+  # 2) Último backup bem-sucedido há mais de 3 h -> alerta; o diário recente não alerta.
+  - interval: 1m
+    input_series:
+      - series: 'velero_backup_last_successful_timestamp{schedule="velero-hourly-apps"}'
+        values: '0x300'
+      - series: 'velero_backup_last_successful_timestamp{schedule="velero-daily-cluster"}'
+        values: '0+60x300' # acompanha o relógio: backup "agora"
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: VeleroBackupTooOld
+        exp_alerts:
+          - exp_labels:
+              schedule: velero-hourly-apps
+              severity: warning
+              team: platform
+              area: dr
+            exp_annotations:
+              summary: "Sem backup bem-sucedido recente do Velero (velero-hourly-apps)"
+              description: "hourly-apps: limite 3 h; daily-cluster: limite 30 h."
+
+  # 3) Operação normal: backups recentes e sem falhas -> nenhum alerta.
+  - interval: 1m
+    input_series:
+      - series: 'velero_backup_last_successful_timestamp{schedule="velero-hourly-apps"}'
+        values: '0+60x300'
+      - series: 'velero_backup_failure_total{schedule="velero-hourly-apps"}'
+        values: '0x300'
+      - series: 'velero_backup_validation_failure_total{schedule="velero-hourly-apps"}'
+        values: '0x300'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: VeleroBackupTooOld
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: VeleroBackupFailed
+        exp_alerts: []

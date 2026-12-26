@@ -23,6 +23,22 @@ resource "helm_release" "argocd" {
     dex = { enabled = false }
     configs = {
       params = { "server.insecure" = true }
+      cm = {
+        # Os Backups criados pelos Schedules do Velero entram na árvore do app "velero".
+        # Pela regra padrão, um único backup falho no histórico deixa o app Degraded até
+        # expirar (TTL de 30 dias). Falha de backup é tratada pelo alerta VeleroBackupFailed;
+        # aqui o Backup só indica se está em andamento.
+        "resource.customizations.health.velero.io_Backup" = <<-EOT
+          hs = { status = "Healthy", message = "" }
+          if obj.status ~= nil and obj.status.phase ~= nil then
+            hs.message = "fase: " .. obj.status.phase
+            if obj.status.phase == "New" or obj.status.phase == "InProgress" then
+              hs.status = "Progressing"
+            end
+          end
+          return hs
+        EOT
+      }
     }
     server = {
       service = { type = "ClusterIP" }

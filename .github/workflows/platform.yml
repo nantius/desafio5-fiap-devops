@@ -94,13 +94,13 @@ jobs:
           docker run --rm -v "$PWD":/src -w /src "$KUBECONFORM_IMAGE" \
             -strict -summary -ignore-missing-schemas -kubernetes-version 1.36.0 rendered/ rendered-helm/ gitops/clusters/
 
-      - name: Teste das regras de SLO (promtool)
+      - name: Teste das regras de alerta (promtool)
         run: |
           mkdir -p /tmp/rules
           for f in gitops/platform/monitoring/rules-*.yaml; do yq '.spec' "$f" > "/tmp/rules/$(basename "$f")"; done
           cp gitops/platform/monitoring/tests/*.test.yaml /tmp/rules/
-          docker run --rm -v /tmp/rules:/rules -w /rules --entrypoint promtool "$PROMETHEUS_IMAGE" check rules rules-slo.yaml rules-services.yaml
-          docker run --rm -v /tmp/rules:/rules -w /rules --entrypoint promtool "$PROMETHEUS_IMAGE" test rules slo.test.yaml
+          docker run --rm -v /tmp/rules:/rules -w /rules --entrypoint sh "$PROMETHEUS_IMAGE" -c 'promtool check rules rules-*.yaml'
+          docker run --rm -v /tmp/rules:/rules -w /rules --entrypoint sh "$PROMETHEUS_IMAGE" -c 'promtool test rules *.test.yaml'
 
       - name: Configuração do Alertmanager (amtool)
         run: |

@@ -10,17 +10,23 @@ spec:
   groups:
     - name: dr-velero
       rules:
+        # O rótulo schedule leva o nome completo do Schedule (prefixo "velero-" do chart).
+        # FailedValidation (ex.: bucket inacessível no início do backup) não entra em
+        # velero_backup_failure_total, e sim no contador de validação.
         - alert: VeleroBackupFailed
-          expr: increase(velero_backup_failure_total{schedule=~"hourly-apps|daily-cluster"}[1h]) > 0
+          expr: |
+            increase(velero_backup_failure_total{schedule=~"velero-(hourly-apps|daily-cluster)"}[1h]) > 0
+            or
+            increase(velero_backup_validation_failure_total{schedule=~"velero-(hourly-apps|daily-cluster)"}[1h]) > 0
           labels: { severity: warning, team: platform, area: dr }
           annotations:
             summary: "Backup do Velero falhou ({{ $labels.schedule }})"
             description: "Verifique: velero backup describe --details. RPO do estado do cluster em risco."
         - alert: VeleroBackupTooOld
           expr: |
-            time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule="hourly-apps"}) > 3 * 3600
+            time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule="velero-hourly-apps"}) > 3 * 3600
             or
-            time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule="daily-cluster"}) > 30 * 3600
+            time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule="velero-daily-cluster"}) > 30 * 3600
           for: 10m
           labels: { severity: warning, team: platform, area: dr }
           annotations:
