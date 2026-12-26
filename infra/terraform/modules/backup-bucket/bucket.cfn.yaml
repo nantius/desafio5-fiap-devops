@@ -1,7 +1,9 @@
 AWSTemplateFormatVersion: "2010-09-09"
+# Somente ASCII neste arquivo: o CloudFormation devolve acentos como "?" e o
+# Terraform passaria a ver diferenca no template a cada plan.
 Description: >-
-  Bucket de backups do Velero (DR), na região de destino. Criado via CloudFormation porque o provider
-  AWS do Terraform lê s3:GetBucketObjectLockConfiguration em todo aws_s3_bucket, e a política (SCP)
+  Bucket de backups do Velero (DR), na regiao de destino. Criado via CloudFormation porque o provider
+  AWS do Terraform le s3:GetBucketObjectLockConfiguration em todo aws_s3_bucket, e a politica (SCP)
   do AWS Academy nega essa leitura. As tags FinOps chegam pelas tags da stack.
 
 Parameters:
@@ -27,12 +29,12 @@ Resources:
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
       VersioningConfiguration:
-        Status: Enabled # protege contra sobrescrita/remoção acidental de um backup
+        Status: Enabled # protege contra sobrescrita/remocao acidental de um backup
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
-      # O Velero já expira backups pelo TTL; o lifecycle é a rede de segurança (FinOps).
+      # O Velero ja expira backups pelo TTL; o lifecycle e a rede de seguranca (FinOps).
       LifecycleConfiguration:
         Rules:
           - Id: expire-old-backups

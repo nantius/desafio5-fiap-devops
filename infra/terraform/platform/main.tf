@@ -16,6 +16,7 @@ module "eks" {
   kubernetes_version  = var.kubernetes_version
   lab_role_arn        = data.aws_iam_role.lab.arn
   private_subnet_ids  = module.network.private_subnet_ids
+  node_subnet_ids     = slice(module.network.private_subnet_ids, 0, min(var.node_az_count, length(module.network.private_subnet_ids)))
   public_access_cidrs = var.eks_public_access_cidrs
 
   node_instance_types = var.node_instance_types

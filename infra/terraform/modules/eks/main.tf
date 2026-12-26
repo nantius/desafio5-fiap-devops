@@ -71,10 +71,12 @@ resource "aws_launch_template" "nodes" {
 }
 
 resource "aws_eks_node_group" "this" {
-  cluster_name    = aws_eks_cluster.this.name
-  node_group_name = "${var.cluster_name}-nodes"
-  node_role_arn   = var.lab_role_arn
-  subnet_ids      = var.private_subnet_ids
+  cluster_name = aws_eks_cluster.this.name
+  # Prefixo + create_before_destroy: mudanças que recriam o node group (ex.: subnets)
+  # sobem os nós novos antes de drenar os antigos, sem derrubar os serviços.
+  node_group_name_prefix = "${var.cluster_name}-nodes-"
+  node_role_arn          = var.lab_role_arn
+  subnet_ids             = var.node_subnet_ids
 
   instance_types = var.node_instance_types
   capacity_type  = var.node_capacity_type
@@ -103,7 +105,8 @@ resource "aws_eks_node_group" "this" {
   lifecycle {
     # O autoscaling (ou um ajuste manual durante incidente) altera o desired;
     # o Terraform não deve desfazer isso a cada apply.
-    ignore_changes = [scaling_config[0].desired_size]
+    ignore_changes        = [scaling_config[0].desired_size]
+    create_before_destroy = true
   }
 }
 

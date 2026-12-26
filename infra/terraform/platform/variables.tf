@@ -89,6 +89,15 @@ variable "az_count" {
   default = 3
 }
 
+# Incidente de 2026-12-26: o reset do lab recriou os 2 nós em 1a/1b e os volumes
+# do Prometheus e do Loki (EBS, presos à AZ) ficaram em 1c, sem nó. Com os nós em
+# exatamente 2 AZs (= node_desired_size) o ASG mantém um nó por AZ.
+variable "node_az_count" {
+  description = "Quantas AZs (as primeiras da VPC) recebem nós. Manter igual ao node_desired_size."
+  type        = number
+  default     = 2
+}
+
 variable "single_nat_gateway" {
   type    = bool
   default = true

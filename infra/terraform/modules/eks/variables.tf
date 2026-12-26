@@ -13,7 +13,13 @@ variable "lab_role_arn" {
 }
 
 variable "private_subnet_ids" {
-  type = list(string)
+  description = "Subnets do control plane (todas as AZs da VPC)."
+  type        = list(string)
+}
+
+variable "node_subnet_ids" {
+  description = "Subnets dos nós. Volumes EBS ficam presos a uma AZ: com N nós em N AZs o ASG põe um nó em cada e todo volume sempre tem nó na sua AZ."
+  type        = list(string)
 }
 
 variable "public_access_cidrs" {
