@@ -7,7 +7,7 @@ Ciclo de vida de um incidente da SolidaryTech, da detecção ao post-mortem e à
 ```mermaid
 flowchart TD
   A["1. DETECÇÃO<br/>Alerta de SLO (burn rate) / AIOps Datadog Watchdog /<br/>alerta preditivo / relato de ONG"] --> B["2. TRIAGEM<br/>classificar a severidade (SEV1 a SEV4)<br/>abrir o incidente, definir o coordenador"]
-  B --> C{"Houve deploy<br/>nos últimos 60 min?"}
+  B --> C{"Deploy nos últimos 60 min,<br/>anterior ao início do alerta,<br/>com versão anterior válida?"}
   C -- "sim" --> D["3a. MITIGAÇÃO AUTOMÁTICA<br/>self-healing reverte o último deploy (GitOps)<br/>ArgoCD aplica a versão anterior"]
   C -- "não" --> E["3b. MITIGAÇÃO MANUAL<br/>runbook: escalar, reiniciar, failover de banco,<br/>acionar o DR da região"]
   D --> F["4. COMUNICAÇÃO<br/>Discord (equipe) + modelo para ONGs e diretoria"]
@@ -42,7 +42,7 @@ sequenceDiagram
     AM->>H: webhook
     H->>GH: repository_dispatch (alerta, serviço)
   end
-  GH->>GH: último deploy < 60 min e ainda não revertido?
+  GH->>GH: deploy < 60 min, anterior ao alerta (startsAt), não revertido e com versão anterior válida?
   GH->>G: git revert do commit deploy(serviço)
   G-->>A: novo commit
   A->>S: aplica a imagem anterior (rolling update)
@@ -133,5 +133,5 @@ MTTD (do início da falha ao alerta) · MTTA (do alerta ao reconhecimento) · MT
 | Notificação | Alertmanager, Discord |
 | Mitigação automática | `self-healing` + workflow `self-heal` + ArgoCD |
 | Diagnóstico | Grafana (SLO e Golden Signals), Datadog APM (traces), Loki (logs) |
-| Registro | Issues do GitHub (rótulo `incident`) e post-mortem em `docs/postmortems/` |
+| Registro | Issues do GitHub (rótulo `incident`) e post-mortem em `docs/postmortems/` (exemplo real: [primeiro deploy na AWS](../postmortems/2026-12-26-primeiro-deploy-aws.md)) |
 | Runbooks | [donation-service-slo.md](../runbooks/donation-service-slo.md) |
