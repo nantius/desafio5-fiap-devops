@@ -43,7 +43,9 @@ env:
   # Só publica imagem e altera o GitOps em push na main, e apenas quando a
   # variável de repositório DEPLOY_ENABLED=true (definida após o terraform apply,
   # quando o ECR e o cluster existem). Sem ela, o pipeline só testa e escaneia.
-  PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.deploy }}
+  # Também vale para execução manual (workflow_dispatch) na main: republica sem precisar de commit
+  # (útil quando as credenciais do laboratório são renovadas).
+  PUBLISH: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && inputs.deploy }}
 
 jobs:
   # ── 1. Testes e lint ────────────────────────────────────────────────────────
@@ -243,7 +245,7 @@ jobs:
   gitops:
     name: Atualiza tag no GitOps
     needs: image
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.deploy
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && inputs.deploy
     runs-on: ubuntu-latest
     permissions:
       contents: write

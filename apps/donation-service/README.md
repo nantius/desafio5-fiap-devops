@@ -24,6 +24,10 @@ Caminho crítico da plataforma: registra as doações e publica um evento por do
 
 `PORT`, `DATABASE_URL`, `AWS_REGION`, `AWS_SQS_URL`, `OTEL_EXPORTER_OTLP_ENDPOINT` (tracing só é ligado se definida) e `AWS_ENDPOINT_URL` (somente no ambiente local, para o LocalStack).
 
+## Publicação
+
+A cada push na `main` o pipeline testa, escaneia (SAST, SCA, imagem), gera o SBOM, publica `solidarytech/donation-service:sha-<commit>` no ECR (tag imutável) e commita a nova tag em `gitops/apps/donation-service/base/kustomization.yaml`. O ArgoCD aplica a mudança.
+
 ## Desenvolvimento
 
 ```bash

@@ -26,6 +26,10 @@ Inscrição de voluntários nas ONGs.
 
 A consulta por ONG usa `Scan` com filtro (herdado do código original). Em volume maior, o correto é um índice secundário global por `ngo_id`.
 
+## Publicação
+
+A cada push na `main` o pipeline testa, escaneia (SAST, SCA, imagem), gera o SBOM, publica `solidarytech/volunteer-service:sha-<commit>` no ECR (tag imutável) e commita a nova tag em `gitops/apps/volunteer-service/base/kustomization.yaml`. O ArgoCD aplica a mudança.
+
 ## Desenvolvimento
 
 ```bash

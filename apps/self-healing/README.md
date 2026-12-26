@@ -28,6 +28,10 @@ Fluxo e justificativa: [docs/itsm/ciclo-de-vida-incidente.md](../../docs/itsm/ci
 | `COOLDOWN` | Intervalo mínimo entre ações no mesmo serviço (padrão 30m) |
 | `DRY_RUN` | `true` apenas registra a ação |
 
+## Publicação
+
+A cada push na `main` o pipeline testa, escaneia (SAST, SCA, imagem), gera o SBOM, publica `solidarytech/self-healing:sha-<commit>` no ECR (tag imutável) e commita a nova tag em `gitops/apps/self-healing/base/kustomization.yaml`. O ArgoCD aplica a mudança.
+
 ## Desenvolvimento
 
 ```bash

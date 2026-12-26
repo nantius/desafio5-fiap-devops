@@ -24,6 +24,10 @@ Cadastro e consulta das ONGs parceiras.
 
 A conexão com o banco usa `connect_timeout=3`: com o banco fora do ar, o serviço responde 500 em ~3 s em vez de segurar a thread.
 
+## Publicação
+
+A cada push na `main` o pipeline testa, escaneia (SAST, SCA, imagem), gera o SBOM, publica `solidarytech/ngo-service:sha-<commit>` no ECR (tag imutável) e commita a nova tag em `gitops/apps/ngo-service/base/kustomization.yaml`. O ArgoCD aplica a mudança.
+
 ## Desenvolvimento
 
 ```bash
