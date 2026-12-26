@@ -81,6 +81,7 @@ jobs:
         env:
           SERVICE: ${{ steps.input.outputs.service }}
           MAX_AGE: ${{ steps.input.outputs.max_age }}
+          STARTS_AT: ${{ github.event.client_payload.starts_at }}
         run: |
           sha=$(git log -n1 --format=%H --grep="^deploy(${SERVICE}):" main)
           if [ -z "$sha" ]; then
@@ -92,6 +93,11 @@ jobs:
 
           if [ -n "$(git log -n1 --format=%H --grep="This reverts commit ${sha}" main)" ]; then
             { echo "action=none"; echo "reason=o deploy '${subject}' já foi revertido"; } >> "$GITHUB_OUTPUT"
+          elif [ -n "${STARTS_AT:-}" ] && starts_epoch=$(date -u -d "$STARTS_AT" +%s 2>/dev/null) \
+               && [ "$(git show -s --format=%ct "$sha")" -gt "$starts_epoch" ]; then
+            # Causalidade: o alerta já estava ativo ANTES do deploy; reverter não corrige a causa
+            # (caso real do primeiro deploy: o deploy era o conserto, não o defeito).
+            { echo "action=none"; echo "reason=o incidente começou às $(date -u -d "$STARTS_AT" +%H:%M) UTC, ANTES do deploy '${subject}': o deploy não é a causa, escalar para um humano"; } >> "$GITHUB_OUTPUT"
           elif [ "$age_min" -gt "$MAX_AGE" ]; then
             { echo "action=none"; echo "reason=último deploy há ${age_min} min (limite ${MAX_AGE} min): causa provável fora do deploy, escalar para um humano"; } >> "$GITHUB_OUTPUT"
           else

@@ -58,7 +58,7 @@ func testHealer(t *testing.T, gh *fakeGitHub) *healer {
 }
 
 func payload(status, alertname, service string) string {
-	return `{"status":"` + status + `","alerts":[{"status":"` + status + `","labels":{"alertname":"` + alertname + `","service":"` + service + `"}}]}`
+	return `{"status":"` + status + `","alerts":[{"status":"` + status + `","startsAt":"2026-12-26T14:00:00Z","labels":{"alertname":"` + alertname + `","service":"` + service + `"}}]}`
 }
 
 func post(h *healer, body string) *httptest.ResponseRecorder {
@@ -84,7 +84,8 @@ func TestFiringAlertDispatchesRollback(t *testing.T) {
 		t.Fatalf("dispatch inesperado: %v", req)
 	}
 	cp := req["client_payload"].(map[string]any)
-	if cp["service"] != "donation-service" || cp["alert"] != "DonationAvailabilityBudgetBurnFast" {
+	if cp["service"] != "donation-service" || cp["alert"] != "DonationAvailabilityBudgetBurnFast" ||
+		cp["starts_at"] != "2026-12-26T14:00:00Z" {
 		t.Fatalf("client_payload inesperado: %v", cp)
 	}
 	if gh.auth != "Bearer token-de-teste" {
@@ -94,13 +95,13 @@ func TestFiringAlertDispatchesRollback(t *testing.T) {
 
 func TestIgnoredCases(t *testing.T) {
 	cases := map[string]string{
-		"alerta resolvido":         payload("resolved", "DonationAvailabilityBudgetBurnFast", "donation-service"),
-		"alerta fora da lista":     payload("firing", "KubeNodeNotReady", "donation-service"),
-		"alerta de tendência":      payload("firing", "DonationAvailabilityBudgetBurnTrend", "donation-service"),
-		"serviço desconhecido":     payload("firing", "DonationAvailabilityBudgetBurnFast", "outro-servico"),
-		"serviço com injeção":      payload("firing", "DonationAvailabilityBudgetBurnFast", "donation-service; rm -rf /"),
-		"sem label de serviço":     `{"status":"firing","alerts":[{"status":"firing","labels":{"alertname":"DonationServiceDown"}}]}`,
-		"lista de alertas vazia":   `{"status":"firing","alerts":[]}`,
+		"alerta resolvido":       payload("resolved", "DonationAvailabilityBudgetBurnFast", "donation-service"),
+		"alerta fora da lista":   payload("firing", "KubeNodeNotReady", "donation-service"),
+		"alerta de tendência":    payload("firing", "DonationAvailabilityBudgetBurnTrend", "donation-service"),
+		"serviço desconhecido":   payload("firing", "DonationAvailabilityBudgetBurnFast", "outro-servico"),
+		"serviço com injeção":    payload("firing", "DonationAvailabilityBudgetBurnFast", "donation-service; rm -rf /"),
+		"sem label de serviço":   `{"status":"firing","alerts":[{"status":"firing","labels":{"alertname":"DonationServiceDown"}}]}`,
+		"lista de alertas vazia": `{"status":"firing","alerts":[]}`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -66,6 +66,7 @@ type alert struct {
 	Status      string            `json:"status"`
 	Labels      map[string]string `json:"labels"`
 	Annotations map[string]string `json:"annotations"`
+	StartsAt    string            `json:"startsAt"` // quando o alerta passou a disparar (RFC 3339)
 }
 
 type healer struct {
@@ -213,7 +214,7 @@ func (h *healer) heal(ctx context.Context, a alert) error {
 
 	if h.cfg.DryRun {
 		slog.WarnContext(ctx, "DRY_RUN: dispararia rollback do último deploy", "alert", name, "service", svc)
-	} else if err := h.dispatch(ctx, name, svc); err != nil {
+	} else if err := h.dispatch(ctx, name, svc, a.StartsAt); err != nil {
 		return err
 	} else {
 		slog.WarnContext(ctx, "rollback disparado", "alert", name, "service", svc)
@@ -233,13 +234,16 @@ func (h *healer) heal(ctx context.Context, a alert) error {
 }
 
 // dispatch envia o repository_dispatch que aciona o workflow self-heal.yml.
-func (h *healer) dispatch(ctx context.Context, alertName, service string) error {
+// startsAt (início do alerta) permite ao workflow checar a causalidade: só reverter um deploy
+// que veio ANTES do incidente. Sem isso, um deploy que conserta uma falha antiga seria desfeito.
+func (h *healer) dispatch(ctx context.Context, alertName, service, startsAt string) error {
 	payload, err := json.Marshal(map[string]any{
 		"event_type": h.cfg.Event,
 		"client_payload": map[string]string{
-			"service": service,
-			"alert":   alertName,
-			"source":  "alertmanager",
+			"service":   service,
+			"alert":     alertName,
+			"starts_at": startsAt,
+			"source":    "alertmanager",
 		},
 	})
 	if err != nil {
