@@ -53,7 +53,7 @@ README original do desafio: [docs/upstream-README.md](docs/upstream-README.md).
 Requer as credenciais da sessão do AWS Academy em `~/.aws/credentials`. Detalhes e decisões em [infra/terraform/README.md](infra/terraform/README.md).
 
 ```bash
-cd infra/terraform/bootstrap && terraform init && terraform apply    # uma vez: buckets de state
+./infra/terraform/bootstrap/create-state-buckets.sh                  # uma vez: buckets de state
 export TF_VAR_datadog_api_key=... TF_VAR_discord_webhook_url=... TF_VAR_github_token=...
 ./infra/terraform/tf.sh prod apply                                    # ambiente primário (us-east-1)
 ./infra/terraform/tf.sh dr apply                                      # ambiente espelho (us-west-2)

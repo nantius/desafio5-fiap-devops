@@ -116,6 +116,7 @@ module "backup_bucket" {
   providers = { aws = aws.backup }
 
   bucket_name   = "${local.slug}-velero-${local.account_id}"
+  region        = var.backup_region
   force_destroy = var.force_destroy_artifacts
 }
 

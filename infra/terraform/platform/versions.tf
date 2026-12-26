@@ -3,7 +3,8 @@ terraform {
   # (setup-terraform no CI usa ~1.16, a mesma versão local)
 
   required_providers {
-    aws        = { source = "hashicorp/aws", version = "~> 5.80" }
+    # 6.x: a 5.x lê s3:GetBucketObjectLockConfiguration, que a política (SCP) do AWS Academy nega.
+    aws        = { source = "hashicorp/aws", version = "~> 6.0" }
     helm       = { source = "hashicorp/helm", version = "~> 2.17" }
     kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.35" }
     random     = { source = "hashicorp/random", version = "~> 3.6" }

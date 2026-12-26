@@ -1,64 +1,40 @@
-# Bucket de backups do cluster (Velero), criado na região de DR: se a região
-# primária cair, os backups continuam acessíveis para restaurar no standby.
+# Bucket de backups do Velero, criado na região de DR: se a região primária cair, os
+# backups continuam acessíveis para restaurar no standby.
+#
+# POR QUE CLOUDFORMATION: o provider AWS lê s3:GetBucketObjectLockConfiguration em todo
+# aws_s3_bucket (criação e refresh) e a política (SCP) do AWS Academy nega essa ação com
+# "explicit deny". O CloudFormation cria o mesmo bucket sem essa leitura. Em uma conta sem
+# essa restrição, o equivalente em Terraform puro seria aws_s3_bucket + versioning +
+# encryption + public_access_block + lifecycle.
+#
+# Rodar com o provider da região de DESTINO (providers = { aws = aws.backup }).
 
-resource "aws_s3_bucket" "this" {
-  bucket        = var.bucket_name
-  force_destroy = var.force_destroy
+resource "aws_cloudformation_stack" "bucket" {
+  name          = "${var.bucket_name}-bucket"
+  template_body = file("${path.module}/bucket.cfn.yaml")
 
-  tags = { Name = var.bucket_name, Service = "velero" }
-}
-
-resource "aws_s3_bucket_ownership_controls" "this" {
-  bucket = aws_s3_bucket.this.id
-  rule {
-    object_ownership = "BucketOwnerEnforced"
+  parameters = {
+    BucketName    = var.bucket_name
+    RetentionDays = tostring(var.retention_days)
   }
+
+  # As tags do provider (default_tags) são aplicadas à stack e propagadas ao bucket.
 }
 
-resource "aws_s3_bucket_public_access_block" "this" {
-  bucket                  = aws_s3_bucket.this.id
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
-}
-
-resource "aws_s3_bucket_versioning" "this" {
-  bucket = aws_s3_bucket.this.id
-  versioning_configuration {
-    status = "Enabled" # protege contra sobrescrita/remoção acidental de um backup
+# Com force_destroy, esvazia o bucket (inclusive versões) antes de a stack ser removida;
+# o CloudFormation não apaga bucket com conteúdo. Fica depois da stack no grafo, então
+# é destruído antes dela.
+resource "terraform_data" "empty_on_destroy" {
+  input = {
+    bucket = var.bucket_name
+    region = var.region
+    force  = var.force_destroy
   }
-}
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
-  bucket = aws_s3_bucket.this.id
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
-    }
+  provisioner "local-exec" {
+    when    = destroy
+    command = "if [ \"${self.input.force}\" = \"true\" ]; then python3 \"${path.module}/../../../../scripts/empty-bucket.py\" \"${self.input.bucket}\" \"${self.input.region}\"; fi"
   }
-}
 
-# FinOps: o Velero já expira backups pelo TTL; o lifecycle é a rede de segurança
-# para versões antigas e uploads incompletos.
-resource "aws_s3_bucket_lifecycle_configuration" "this" {
-  bucket = aws_s3_bucket.this.id
-
-  rule {
-    id     = "expire-old-backups"
-    status = "Enabled"
-    filter {}
-
-    expiration {
-      days = var.retention_days
-    }
-
-    noncurrent_version_expiration {
-      noncurrent_days = 7
-    }
-
-    abort_incomplete_multipart_upload {
-      days_after_initiation = 1
-    }
-  }
+  depends_on = [aws_cloudformation_stack.bucket]
 }

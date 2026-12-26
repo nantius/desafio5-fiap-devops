@@ -1,11 +1,11 @@
 output "bucket_name" {
-  value = aws_s3_bucket.this.bucket
+  value = aws_cloudformation_stack.bucket.outputs["BucketName"]
 }
 
 output "bucket_arn" {
-  value = aws_s3_bucket.this.arn
+  value = "arn:aws:s3:::${aws_cloudformation_stack.bucket.outputs["BucketName"]}"
 }
 
 output "region" {
-  value = aws_s3_bucket.this.region
+  value = var.region
 }

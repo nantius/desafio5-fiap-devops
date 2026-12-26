@@ -40,10 +40,8 @@ jobs:
 
       - name: validate
         run: |
-          for root in bootstrap platform; do
-            terraform -chdir=infra/terraform/$root init -backend=false -input=false
-            terraform -chdir=infra/terraform/$root validate
-          done
+          terraform -chdir=infra/terraform/platform init -backend=false -input=false
+          terraform -chdir=infra/terraform/platform validate
 
       - name: Misconfigurações (Trivy config)
         run: |
