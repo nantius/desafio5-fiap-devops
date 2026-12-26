@@ -1,16 +1,13 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-
 resources:
   - deployment.yaml
   - service.yaml
-
 labels:
   - pairs:
       app.kubernetes.io/name: ngo-service
       tags.datadoghq.com/service: ngo-service
     includeTemplates: true
-
 configMapGenerator:
   - name: telemetry
     literals:
@@ -19,8 +16,7 @@ configMapGenerator:
       - OTEL_TRACES_SAMPLER=parentbased_traceidratio
       - OTEL_TRACES_SAMPLER_ARG=1.0
       - LOG_LEVEL=INFO
-
 images:
   - name: ngo-service
     newName: 244662933707.dkr.ecr.us-east-1.amazonaws.com/solidarytech/ngo-service
-    newTag: bootstrap
+    newTag: sha-3a52863
