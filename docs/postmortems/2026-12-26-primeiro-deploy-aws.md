@@ -22,6 +22,7 @@ No primeiro deploy em produção, o `donation-service` ficou indisponível ou re
 | ~14:05 | Reset da sessão do AWS Academy: os 2 nós EC2 são encerrados e recriados pelo node group em us-east-1a e 1b. Os discos EBS do Prometheus e do Loki estão em 1c. **Falha 3: Prometheus e Loki ficam `Pending`**, e sem Prometheus não há alertas nem self-healing. O Datadog (agente em cada nó) continua recebendo dados. |
 | 14:08 | `donation-service` volta a responder sem erros (schema criado: `Schema do banco verificado`). |
 | 14:48 | Correção: o node group fica em 2 AZs fixas (`node_az_count`), recriado com `create_before_destroy`, sem queda dos serviços. |
+| 15:02 | **Mudança emergencial (manual, aprovada pelo responsável):** `kubectl delete` dos PVCs e pods do Prometheus e do Loki, a única exceção ao fluxo GitOps. O StatefulSet recria os volumes numa AZ com nó. Custo: ~3 h de histórico local de métricas e logs. O Datadog manteve o seu. |
 
 ## Métricas de resposta
 
@@ -50,7 +51,7 @@ No primeiro deploy em produção, o `donation-service` ficou indisponível ou re
 | Rollback nunca para a tag `bootstrap` (primeiro deploy) | prevenir | feito (`f292165`) |
 | Serviços aplicam o próprio schema ao iniciar | prevenir | feito (`f292165`) |
 | Nós em AZs fixas, igual ao número de nós | prevenir | feito (`66b359e`) |
-| Recriar os volumes do Prometheus e do Loki numa AZ com nó | mitigar | pendente |
+| Recriar os volumes do Prometheus e do Loki numa AZ com nó | mitigar | feito (mudança emergencial, 15:02) |
 | Monitor do Datadog para ausência de métricas do Prometheus (dead man's switch do `Watchdog`) | detectar | pendente |
 | Readiness do `donation-service` validar o schema (`SELECT 1 FROM donations LIMIT 1`) | detectar | proposto |
 
