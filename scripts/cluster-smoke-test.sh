@@ -63,4 +63,9 @@ echo "   error budget restante (disponib.):   $(q 'slo:donation_availability:err
 echo "   regras de SLO carregadas:            $(curl -s localhost:19090/api/v1/rules | python3 -c 'import json,sys; g=json.load(sys.stdin)["data"]["groups"]; print(sum(len(x["rules"]) for x in g), "regras em", len(g), "grupos")')"
 
 echo
-[[ $fail -eq 0 ]] && echo "TESTE OK" || { echo "HOUVE FALHAS"; exit 1; }
+if [[ $fail -eq 0 ]]; then
+  echo "TESTE OK"
+else
+  echo "HOUVE FALHAS"
+  exit 1
+fi
