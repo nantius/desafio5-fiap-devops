@@ -28,4 +28,5 @@ jobs:
     with:
       service: donation-service
       language: go
+      deploy: ${{ vars.DEPLOY_ENABLED == 'true' }}
     secrets: inherit

@@ -28,4 +28,5 @@ jobs:
     with:
       service: self-healing
       language: go
+      deploy: ${{ vars.DEPLOY_ENABLED == 'true' }}
     secrets: inherit

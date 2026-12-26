@@ -28,4 +28,5 @@ jobs:
     with:
       service: volunteer-service
       language: python
+      deploy: ${{ vars.DEPLOY_ENABLED == 'true' }}
     secrets: inherit

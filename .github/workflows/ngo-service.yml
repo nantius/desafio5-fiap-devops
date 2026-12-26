@@ -28,4 +28,5 @@ jobs:
     with:
       service: ngo-service
       language: python
+      deploy: ${{ vars.DEPLOY_ENABLED == 'true' }}
     secrets: inherit

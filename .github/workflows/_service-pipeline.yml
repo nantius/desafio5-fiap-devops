@@ -18,6 +18,11 @@ on:
         description: go ou python
         required: true
         type: string
+      deploy:
+        description: Publicar a imagem e atualizar o GitOps (vem da variável DEPLOY_ENABLED do repositório, lida no workflow chamador)
+        required: false
+        type: boolean
+        default: false
     secrets:
       AWS_ACCESS_KEY_ID:
         required: false
@@ -38,7 +43,7 @@ env:
   # Só publica imagem e altera o GitOps em push na main, e apenas quando a
   # variável de repositório DEPLOY_ENABLED=true (definida após o terraform apply,
   # quando o ECR e o cluster existem). Sem ela, o pipeline só testa e escaneia.
-  PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' }}
+  PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.deploy }}
 
 jobs:
   # ── 1. Testes e lint ────────────────────────────────────────────────────────
@@ -162,6 +167,14 @@ jobs:
         id: meta
         run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
+      - name: Publicação habilitada?
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            echo "### Publicação: **ligada** (a imagem será enviada ao ECR e a tag atualizada no GitOps)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Publicação: **desligada** (evento=${{ github.event_name }}, ref=${{ github.ref }}, DEPLOY_ENABLED=${{ inputs.deploy }}). Para ligar: variável de repositório DEPLOY_ENABLED=true." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: docker/setup-buildx-action@v3
 
       - name: Build
@@ -230,7 +243,7 @@ jobs:
   gitops:
     name: Atualiza tag no GitOps
     needs: image
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.deploy
     runs-on: ubuntu-latest
     permissions:
       contents: write
