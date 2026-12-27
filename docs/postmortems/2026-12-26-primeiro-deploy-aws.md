@@ -66,6 +66,8 @@ No primeiro deploy em produção, o `donation-service` ficou indisponível ou re
 | 27/12 10:22 | A Application root sumiu logo depois de criada: a nova instalação reaproveitou o objeto antigo, ainda em exclusão. | `terraform apply -replace` do release `argocd-root`. |
 | 27/12 10:48 | `VeleroBackupLocationUnavailable` disparou no Discord com o bucket disponível: a métrica usada não existe, e o `absent()` era sempre verdadeiro. | Métrica real (`velero_backup_location_status_gauge`) e teste (`c12c1a2`). |
 
+| 27/12 ~14:00 a 15:10 | A sessão do lab expirou: as instâncias foram paradas e o Auto Scaling Group tentou substituí-las (14:12 e 14:44). Todos os launches falharam com `Client.InternalError`, e o grupo entrou em backoff. Na sessão seguinte o cluster estava sem nós. | `desired` 2 → 3 para forçar o launch (sucesso em 1 min) e de volta a 2. Automatizado em `scripts/lab-wake.sh`, a rodar no início de cada sessão. |
+
 **Lição:** três alertas de DR apontavam para nomes errados e só foram percebidos com o ambiente real. Os testes das regras passaram a usar os nomes das métricas e rótulos observados no cluster, não os da documentação.
 
 ## Lições para a política de error budget
