@@ -29,7 +29,9 @@ prometheus:
     scrapeInterval: 30s
     evaluationInterval: 30s
     resources:
-      requests: { cpu: 200m, memory: 768Mi }
+      # Rightsizing 27/12: pico de 41m em 1 h com tráfego do loadgen (era 200m). Sem
+      # limite de CPU: a compactação usa a CPU ociosa do nó. Ver docs/finops/rightsizing.md.
+      requests: { cpu: 100m, memory: 768Mi }
       limits: { memory: 2Gi }
     storageSpec:
       volumeClaimTemplate:

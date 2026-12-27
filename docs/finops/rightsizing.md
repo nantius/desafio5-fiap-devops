@@ -38,6 +38,20 @@ Critérios: request de memória = uso medido + margem do tracing (~1,5 a 2x); li
 
 Em números absolutos o ganho é modesto (algumas centenas de MiB), porque os serviços já são leves e o custo do cluster é dominado pelos nós, não pelos pods. O que o rightsizing garante é que a reserva dos serviços não force a compra de um nó extra: a soma dos requests de toda a plataforma está em docs/finops/forecast.md, comparada à capacidade dos nós.
 
+## Rodada 2 (27/12, EKS): tolerância à perda de um nó
+
+O alerta `KubeCPUOvercommit` disparou no cluster real: a soma dos requests de CPU (1985m) passava a capacidade de um nó (1930m alocáveis por t3.large), ou seja, se um nó caísse, parte dos pods ficaria `Pending`. Medição do pico de CPU em 1 h com o tráfego do loadgen, por componente:
+
+| Componente | Request | Pico em 1 h | Decisão |
+|---|---|---|---|
+| Prometheus | 200m | 41m | **100m** (sem limite de CPU: a compactação usa a CPU ociosa) |
+| Loki | 100m | 6m | **50m** |
+| CoreDNS, kube-proxy, metrics-server | 600m | ~7m | mantidos: add-ons do EKS, base do cluster |
+| Datadog agent + cluster agent | 350m | 220m | mantidos: uso próximo do request |
+| Serviços da aplicação | 255m | 31m | mantidos: 50m é o piso útil como base do HPA |
+
+Resultado: requests de 1985m para **1835m**, abaixo de um nó, com ~95m de folga. O cluster passa a aguentar a perda de um nó (N-1) sem pods pendentes, sem pagar um terceiro nó (~US$ 60/mês). A janela de 1 h é curta, então a próxima medição com `WINDOW=7d` deve confirmar os valores.
+
 ## Como repetir no cluster
 
 ```bash

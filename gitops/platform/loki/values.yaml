@@ -27,7 +27,8 @@ loki:
 singleBinary:
   replicas: 1
   resources:
-    requests: { cpu: 100m, memory: 256Mi }
+    # Rightsizing 27/12: pico de 6m em 1 h (era 100m). Ver docs/finops/rightsizing.md.
+    requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 768Mi }
   persistence:
     enabled: true
