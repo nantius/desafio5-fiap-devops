@@ -47,7 +47,24 @@ tests:
               summary: "Sem backup bem-sucedido recente do Velero (velero-hourly-apps)"
               description: "hourly-apps: limite 3 h; daily-cluster: limite 30 h."
 
-  # 3) Operação normal: backups recentes e sem falhas -> nenhum alerta.
+  # 3) Bucket inacessível por mais de 15 min (métrica real do Velero = 0) -> alerta crítico.
+  - interval: 1m
+    input_series:
+      - series: 'velero_backup_location_status_gauge{backup_location_name="default"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: VeleroBackupLocationUnavailable
+        exp_alerts:
+          - exp_labels:
+              backup_location_name: default
+              severity: critical
+              team: platform
+              area: dr
+            exp_annotations:
+              summary: "Velero não consegue acessar o bucket de backup em us-west-2"
+
+  # 4) Operação normal: backups recentes, sem falhas e bucket disponível -> nenhum alerta.
   - interval: 1m
     input_series:
       - series: 'velero_backup_last_successful_timestamp{schedule="velero-hourly-apps"}'
@@ -56,7 +73,12 @@ tests:
         values: '0x300'
       - series: 'velero_backup_validation_failure_total{schedule="velero-hourly-apps"}'
         values: '0x300'
+      - series: 'velero_backup_location_status_gauge{backup_location_name="default"}'
+        values: '1x300'
     alert_rule_test:
+      - eval_time: 4h
+        alertname: VeleroBackupLocationUnavailable
+        exp_alerts: []
       - eval_time: 4h
         alertname: VeleroBackupTooOld
         exp_alerts: []

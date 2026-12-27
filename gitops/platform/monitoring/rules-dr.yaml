@@ -32,8 +32,14 @@ spec:
           annotations:
             summary: "Sem backup bem-sucedido recente do Velero ({{ $labels.schedule }})"
             description: "hourly-apps: limite 3 h; daily-cluster: limite 30 h."
+        # Métrica real do Velero (1 = disponível, 0 = indisponível). O nome anterior
+        # (velero_backup_storage_location_available) não existe, e o absent() deixava
+        # este alerta disparado o tempo todo.
         - alert: VeleroBackupLocationUnavailable
-          expr: velero_backup_storage_location_available == 0 or absent(velero_backup_storage_location_available)
+          expr: |
+            velero_backup_location_status_gauge{backup_location_name="default"} == 0
+            or
+            absent(velero_backup_location_status_gauge{backup_location_name="default"})
           for: 15m
           labels: { severity: critical, team: platform, area: dr }
           annotations:
