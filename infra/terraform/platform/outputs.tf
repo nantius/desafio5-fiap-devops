@@ -43,6 +43,11 @@ output "argocd_admin_password_command" {
   value = module.argocd.admin_password_command
 }
 
+output "grafana_admin_password_command" {
+  description = "Senha fixa do admin do Grafana (usuário admin), gerada pelo Terraform."
+  value       = "kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d"
+}
+
 output "mandatory_tags" {
   description = "Tags aplicadas a todos os recursos (evidência FinOps)."
   value       = local.mandatory_tags

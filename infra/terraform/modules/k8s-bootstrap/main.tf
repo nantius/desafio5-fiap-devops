@@ -6,6 +6,7 @@
 terraform {
   required_providers {
     kubernetes = { source = "hashicorp/kubernetes" }
+    random     = { source = "hashicorp/random" }
   }
 }
 
@@ -88,6 +89,28 @@ resource "kubernetes_secret" "alertmanager_discord" {
 
   data = {
     url = var.discord_webhook_url != "" ? var.discord_webhook_url : "https://discord.com/api/webhooks/0/not-configured"
+  }
+
+  type = "Opaque"
+}
+
+# Senha do admin do Grafana fora do Git. Sem isto, o chart gera uma senha aleatória
+# a cada renderização do ArgoCD: o Secret muda, o Grafana reinicia e a senha copiada
+# deixa de valer (ocorreu em 27/12, 6 reinícios em 1 h). Lida via admin.existingSecret.
+resource "random_password" "grafana_admin" {
+  length  = 24
+  special = false
+}
+
+resource "kubernetes_secret" "grafana_admin" {
+  metadata {
+    name      = "grafana-admin"
+    namespace = kubernetes_namespace.observability.metadata[0].name
+  }
+
+  data = {
+    admin-user     = "admin"
+    admin-password = random_password.grafana_admin.result
   }
 
   type = "Opaque"

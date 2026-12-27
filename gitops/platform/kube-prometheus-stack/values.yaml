@@ -91,6 +91,12 @@ grafana:
   # Acesso por port-forward (sem LoadBalancer público).
   service:
     type: ClusterIP
+  # Senha fixa, criada pelo Terraform (k8s-bootstrap) fora do Git. Sem isto o chart
+  # gera outra senha a cada renderização do ArgoCD e o Grafana reinicia.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   defaultDashboardsTimezone: browser
   resources:
     requests: { cpu: 50m, memory: 192Mi }
