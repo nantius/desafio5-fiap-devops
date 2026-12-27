@@ -22,4 +22,4 @@ configMapGenerator:
 images:
   - name: donation-service
     newName: 244662933707.dkr.ecr.us-east-1.amazonaws.com/solidarytech/donation-service
-    newTag: sha-f292165
+    newTag: sha-222269e
