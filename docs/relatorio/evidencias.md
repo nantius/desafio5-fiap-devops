@@ -4,17 +4,21 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ## SRE
 
-![E01. Dashboard "SLO - donation-service": SLIs, SLO, error budget restante e burn rate com tráfego real](evidencias/e01-dashboard-slo.png)
+![E01a. Dashboard "SLO - donation-service": objetivos, SLI de 30 dias, error budget restante (100%, 43,2 min) e burn rate dos dois SLIs com tráfego real](evidencias/e01-dashboard-slo-1.jpeg)
 
-![E02. Dashboard "Golden Signals": tráfego, erros, latência p50/p95/p99 e saturação](evidencias/e02-dashboard-golden-signals.png)
+![E01b. Mesmo dashboard: burn rate por janela (5m, 1h, 6h, 3d) contra os limiares dos alertas e a tabela de alertas de SLO ativos](evidencias/e01-dashboard-slo-2.jpeg)
 
-![E03. Alertas de SLO carregados no Prometheus (Status, Rules) ou no Alertmanager](evidencias/e03-regras-de-alerta.png)
+![E02a. Dashboard "Golden Signals": tráfego, taxa de erro 5xx, respostas por código, latência p50/p95/p99 e doações processadas](evidencias/e02-dashboard-golden-signals-1.jpeg)
+
+![E02b. Mesmo dashboard: saturação (CPU e memória contra o limite, réplicas do HPA) e falhas ao publicar no SQS](evidencias/e02-dashboard-golden-signals-2.jpeg)
+
+![E03. Alertas de SLO carregados no Prometheus: os 6 alertas do grupo slo-donation-alerts e a expressão multi-janela (1h e 5m) do DonationAvailabilityBudgetBurnFast](evidencias/e03-regras-de-alerta.jpeg)
 
 ## FinOps
 
-![E04. Tags obrigatórias no console ou na API: `aws resourcegroupstaggingapi get-resources` filtrando Project=SolidaryTech](evidencias/e04-tags-recursos.png)
+![E04. Tags obrigatórias no console ou na API: `aws resourcegroupstaggingapi get-resources` filtrando Project=SolidaryTech](evidencias/e04-tags-recursos.jpeg)
 
-![E05. `terraform plan` recusando um valor de tag fora da política (por exemplo project=Outro)](evidencias/e05-validacao-de-tags.png)
+![E05. `terraform plan` recusando um valor de tag fora da política (por exemplo project=Outro)](evidencias/e05-validacao-de-tags.jpeg)
 
 ![E06. Cost Explorer agrupado por tag CostCenter (se a conta permitir) ou o orçamento com alertas](evidencias/e06-custos-por-tag.png)
 
@@ -24,7 +28,7 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ![E08. Saída completa do `scripts/dr-drill.sh`: backup, prova do bucket em us-west-2, restauração](evidencias/e08-dr-drill-velero.png)
 
-![E09. Backups do RDS replicados para us-west-2: `aws rds describe-db-instance-automated-backups --region us-west-2`](evidencias/e09-backups-rds-replicados.png)
+![E09. Backups do RDS replicados para us-west-2: `aws rds describe-db-instance-automated-backups --region us-west-2`](evidencias/e09-rds-backups-replicados.jpeg)
 
 ![E10. `./infra/terraform/tf.sh dr plan`: ambiente espelho pronto para subir (1 comando)](evidencias/e10-dr-terraform-plan.png)
 
@@ -42,6 +46,8 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ## Fundação DevOps
 
-![E15. GitHub Actions: pipeline completo com testes, SAST, SCA, scan de imagem e push](evidencias/e15-pipeline-ci.png)
+![E15. GitHub Actions: pipeline do donation-service com testes, SAST e SCA, build e scan da imagem, push para o ECR e commit da tag no GitOps](evidencias/e15-pipeline-ci.jpeg)
 
-![E16. ArgoCD: Applications Synced e Healthy](evidencias/e16-argocd.png)
+![E16a. ArgoCD: Applications Synced e Healthy (13 de 13), página 1](evidencias/e16-argocd-1.jpeg)
+
+![E16b. ArgoCD: página 2 (root, o app-of-apps, e self-healing)](evidencias/e16-argocd-2.jpeg)
