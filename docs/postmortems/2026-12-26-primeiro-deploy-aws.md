@@ -55,6 +55,19 @@ No primeiro deploy em produção, o `donation-service` ficou indisponível ou re
 | Monitor do Datadog para ausência de métricas do Prometheus (dead man's switch do `Watchdog`) | detectar | pendente |
 | Readiness do `donation-service` validar o schema (`SELECT 1 FROM donations LIMIT 1`) | detectar | proposto |
 
+## Desdobramentos (26 e 27/12): destroy, nova subida e alertas mudos
+
+| Data e hora | Fato | Correção |
+|---|---|---|
+| 26/12 14:09 | Um backup do Velero falhou na validação durante o reset do lab, e o app `velero` ficou Degraded no ArgoCD (ficaria assim por 30 dias). | Regra de health do ArgoCD para `velero.io/Backup` (`83e9969`). |
+| 26/12 (revisão) | `VeleroBackupFailed` e `VeleroBackupTooOld` filtravam `schedule="hourly-apps"`, mas o rótulo real é `velero-hourly-apps`. Os alertas nunca disparariam. | Nome real nas regras, teste promtool e CI validando todos os arquivos de regras (`83e9969`). |
+| 26/12 18:56 | O `destroy` parou no uninstall da Application root: o finalizer apaga todos os apps em cascata e estourou o timeout do Helm. EKS e RDS ficaram no ar durante a noite. | Finalizer removido e limpeza dos volumes dos PVCs no `tf.sh` (`222269e`). |
+| 27/12 10:08 | Na nova subida, a replicação dos backups do RDS recusou a nova chave KMS (os backups replicados antigos usavam a chave apagada). | Backups replicados antigos removidos. Só acontece depois de um destroy parcial. |
+| 27/12 10:22 | A Application root sumiu logo depois de criada: a nova instalação reaproveitou o objeto antigo, ainda em exclusão. | `terraform apply -replace` do release `argocd-root`. |
+| 27/12 10:48 | `VeleroBackupLocationUnavailable` disparou no Discord com o bucket disponível: a métrica usada não existe, e o `absent()` era sempre verdadeiro. | Métrica real (`velero_backup_location_status_gauge`) e teste (`c12c1a2`). |
+
+**Lição:** três alertas de DR apontavam para nomes errados e só foram percebidos com o ambiente real. Os testes das regras passaram a usar os nomes das métricas e rótulos observados no cluster, não os da documentação.
+
 ## Lições para a política de error budget
 
 O budget do mês acabou no primeiro dia. Pela política, novos deploys de feature ficam congelados e só entram correções de confiabilidade até o SLI de 30 dias voltar ao alvo. As três correções acima são exatamente esse tipo de trabalho.
