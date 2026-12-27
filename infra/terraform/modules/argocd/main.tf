@@ -65,9 +65,12 @@ resource "helm_release" "root_app" {
   values = [yamlencode({
     applications = {
       root = {
-        namespace  = var.namespace
-        project    = "default"
-        finalizers = ["resources-finalizer.argocd.argoproj.io"]
+        namespace = var.namespace
+        project   = "default"
+        # Sem resources-finalizer de propósito: com ele, o destroy espera o ArgoCD apagar
+        # todos os apps em cascata e estoura o timeout do Helm (ocorreu em 26/12). No
+        # destroy o cluster inteiro é apagado logo depois; os volumes dos PVCs são
+        # limpos pelo tf.sh.
         source = {
           repoURL        = var.repo_url
           targetRevision = var.repo_revision

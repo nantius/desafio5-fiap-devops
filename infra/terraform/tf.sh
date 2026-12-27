@@ -71,3 +71,22 @@ terraform init -input=false -reconfigure \
 
 echo ">> stack=${stack} region=${region} state=s3://${bucket}/platform/${stack}.tfstate eks_api=${TF_VAR_eks_public_access_cidrs}" >&2
 terraform "$@"
+
+# Volumes dos PVCs (Prometheus, Loki) são criados pelo driver EBS, fora do state:
+# sem esta limpeza ficariam órfãos (e cobrando) depois do destroy. Só entram volumes
+# do driver, deste stack (tag DRRole) e já desanexados.
+if [[ $1 == destroy ]]; then
+  role=$([[ $stack == prod ]] && echo primary || echo standby)
+  filters=(Name=tag-key,Values=ebs.csi.aws.com/cluster "Name=tag:DRRole,Values=${role}" Name=tag:ManagedBy,Values=Terraform)
+  for _ in $(seq 1 30); do # os nós já saíram; espera os volumes terminarem de desanexar (até 5 min)
+    busy=$(aws ec2 describe-volumes --region "$region" --filters "${filters[@]}" Name=status,Values=in-use,detaching \
+      --query 'length(Volumes)' --output text)
+    [[ $busy == 0 ]] && break
+    sleep 10
+  done
+  for id in $(aws ec2 describe-volumes --region "$region" --filters "${filters[@]}" Name=status,Values=available \
+    --query 'Volumes[].VolumeId' --output text); do
+    echo ">> removendo volume de PVC órfão: ${id}" >&2
+    aws ec2 delete-volume --region "$region" --volume-id "$id"
+  done
+fi
