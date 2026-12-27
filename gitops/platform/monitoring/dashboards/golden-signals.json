@@ -28,7 +28,7 @@
       "id": 2, "type": "timeseries", "title": "Taxa de erro 5xx",
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [ { "refId": "A", "expr": "sum by (job) (rate(http_requests_total{job=~\"$service\",code=~\"5..\"}[1m])) / sum by (job) (rate(http_requests_total{job=~\"$service\"}[1m]))", "legendFormat": "{{job}}" } ],
+      "targets": [ { "refId": "A", "expr": "(sum by (job) (rate(http_requests_total{job=~\"$service\",code=~\"5..\"}[1m])) or (sum by (job) (rate(http_requests_total{job=~\"$service\"}[1m])) * 0)) / sum by (job) (rate(http_requests_total{job=~\"$service\"}[1m]))", "legendFormat": "{{job}}" } ],
       "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 }, "overrides": [] }
     },
     {
