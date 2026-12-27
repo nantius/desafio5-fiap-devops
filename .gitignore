@@ -40,3 +40,6 @@ Thumbs.db
 # Relatório: o PDF é gerado por scripts/build-report.py; entra no Git só na versão final
 docs/relatorio/.build/
 docs/relatorio/relatorio.pdf
+
+# Metadados que o Windows cria ao copiar arquivos baixados para o WSL
+*:Zone.Identifier

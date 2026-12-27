@@ -32,7 +32,7 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ![E11. Alerta crítico no Discord e a mensagem do self-healing](evidencias/e11-alerta-discord.png)
 
-![E11b. Alerta crítico de DR no Discord (27/12, 10:48): falso positivo de VeleroBackupLocationUnavailable, com o bucket disponível. A regra usava uma métrica inexistente; foi corrigida e ganhou teste com o nome real da métrica (ver post-mortem)](evidencias/e11b-alerta-dr-discord.png)
+![E11b. Alerta crítico de DR no Discord (27/12, 10:48): falso positivo de VeleroBackupLocationUnavailable, com o bucket disponível. A regra usava uma métrica inexistente; foi corrigida e ganhou teste com o nome real da métrica (ver post-mortem)](evidencias/e11b-alerta-dr-discord.jpeg)
 
 ![E12. Workflow `self-heal` executado e o commit de rollback no histórico do Git](evidencias/e12-self-heal-rollback.png)
 
