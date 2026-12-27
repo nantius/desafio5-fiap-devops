@@ -19,4 +19,4 @@ configMapGenerator:
 images:
   - name: ngo-service
     newName: 244662933707.dkr.ecr.us-east-1.amazonaws.com/solidarytech/ngo-service
-    newTag: sha-f292165
+    newTag: sha-222269e
