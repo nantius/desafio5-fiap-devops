@@ -34,6 +34,7 @@ ORDER = [
     "dr/pcn.md",
     "dr/estrategia-dr.md",
     "itsm/ciclo-de-vida-incidente.md",
+    "postmortems/2026-12-26-primeiro-deploy-aws.md",
     "runbooks/donation-service-slo.md",
     "relatorio/evidencias.md",
 ]

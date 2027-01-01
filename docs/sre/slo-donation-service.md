@@ -2,6 +2,8 @@
 
 O `donation-service` é o caminho crítico da SolidaryTech. Se ele falha, a doação não acontece. Este documento define formalmente como a confiabilidade dele é medida, qual é o objetivo interno e o que é prometido às ONGs parceiras.
 
+> **Estado do SLO: violado em 26/12/2026, durante a fase de hardening.** O SLO de disponibilidade de 99,9 % em 30 dias **não foi cumprido** na janela que inclui o primeiro deploy na AWS (26/12/2026), por causa de uma cadeia de defeitos de configuração que o incidente revelou e que já foi corrigida (ver [post-mortem](../postmortems/2026-12-26-primeiro-deploy-aws.md) e a seção "Apuração do SLO" abaixo). A meta **não foi reduzida** para acomodar o resultado: o SLO continua em 99,9 %, e a violação fica registrada como aconteceu. O SLA de 99,5 % com as ONGs foi mantido.
+
 | Termo | O que é | Quem usa |
 |---|---|---|
 | **SLI** (indicador) | Medida da experiência do doador, calculada a partir das métricas do serviço | Engenharia |
@@ -88,6 +90,8 @@ A janela curta (5 min ou 30 min) garante que o alerta pare logo que o problema �
 ## Apuração do SLO no ambiente de laboratório (26/12/2026 a 01/01/2027)
 
 **Resultado: o SLO de disponibilidade (99,9 % em 30 dias) não foi cumprido na janela que inclui 26/12, e o SLA (99,5 %) foi mantido.** O dashboard confirma o SLO violado: SLI de 30 dias em 97,567 % e o alerta `DonationErrorBudgetExhausted` em *firing* depois do ensaio de 01/01.
+
+**Contexto: fase de hardening.** O incidente de 26/12 ocorreu no **primeiro deploy** da plataforma na AWS, ainda na fase de hardening do ambiente: tráfego sintético do gerador de carga, sem doadores reais, e com defeitos que só aparecem rodando no cluster real (os testes locais usavam o docker-compose, que escondia a diferença). A equipe avaliou baixar o SLO para 99 % depois do ensaio e **decidiu manter 99,9 %**, por três razões: o ensaio mostrou que o sistema, corrigido, cabe na meta (um deploy defeituoso custa ~7 % do budget, e o budget comporta cerca de 13 incidentes assim por mês); um SLO de 99 % ficaria mais frouxo que o SLA de 99,5 % prometido às ONGs, invertendo a hierarquia; e reduzir a meta por causa de um resultado ruim, sem mudar a capacidade do sistema, esconderia o aprendizado. A meta de 99,9 % continua condicionada a um passo de arquitetura já identificado: o RDS do `donation-service` em Multi-AZ (`donation_db_multi_az = true`), porque o RDS single-AZ tem referência de 99,5 % na AWS.
 
 | Incidente | Duração do impacto | Erros 5xx | Parte do budget de 30 dias |
 |---|---|---:|---:|

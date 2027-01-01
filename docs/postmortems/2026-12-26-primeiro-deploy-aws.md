@@ -6,7 +6,7 @@
 
 ## Resumo e impacto
 
-No primeiro deploy em produção, o `donation-service` ficou indisponível ou respondendo HTTP 500 por cerca de 1 h 48 min. Foram três falhas encadeadas: o rollback automático reverteu correções, os bancos RDS nasceram sem tabelas, e um reset do laboratório deixou o Prometheus e o Loki sem nó para montar seus discos. Não havia doadores reais (tráfego sintético do `loadgen`). O error budget mensal de disponibilidade (0,1 %, ~43 min) foi consumido por inteiro, o que dispara o congelamento de features da política de error budget.
+No primeiro deploy em produção, o `donation-service` ficou indisponível ou respondendo HTTP 500 por cerca de 1 h 48 min. Foram três falhas encadeadas: o rollback automático reverteu correções, os bancos RDS nasceram sem tabelas, e um reset do laboratório deixou o Prometheus e o Loki sem nó para montar seus discos. O incidente ocorreu na **fase de hardening**, no primeiro deploy do ambiente: não havia doadores reais (tráfego sintético do `loadgen`). O error budget mensal de disponibilidade (0,1 %, ~43 min) foi consumido por inteiro, o que dispara o congelamento de features da política de error budget.
 
 ## Linha do tempo (UTC-3)
 
