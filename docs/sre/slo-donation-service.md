@@ -85,6 +85,23 @@ Burn rate é a velocidade com que o budget está sendo consumido. Burn rate 1 es
 
 A janela curta (5 min ou 30 min) garante que o alerta pare logo que o problema é resolvido, em vez de continuar disparando por 1 hora com dados antigos. O comportamento é testado em `gitops/platform/monitoring/tests/slo.test.yaml` (`promtool test rules`), que roda no CI.
 
+## Apuração do SLO no ambiente de laboratório (26/12/2026 a 01/01/2027)
+
+**Resultado: o SLO de disponibilidade (99,9 % em 30 dias) não foi cumprido na janela que inclui 26/12, e o SLA (99,5 %) foi mantido.** O dashboard confirma o SLO violado: SLI de 30 dias em 97,567 % e o alerta `DonationErrorBudgetExhausted` em *firing* depois do ensaio de 01/01.
+
+| Incidente | Duração do impacto | Erros 5xx | Parte do budget de 30 dias |
+|---|---|---:|---:|
+| Primeiro deploy na AWS (26/12): rollback indevido, bancos sem tabelas, observabilidade sem nó ([post-mortem](../postmortems/2026-12-26-primeiro-deploy-aws.md)) | ~1 h 48 min | ~26 mil (estimativa) | ~250 % |
+| Ensaio de rollback (01/01): falha proposital, recuperação automática ([mttr.md](mttr.md)) | 7 min 03 s | 723 (medido) | ~7 % |
+| **Total na janela** | | **~26,6 mil** | **~2,6× o budget** |
+
+- **SLO violado:** ~26,6 mil erros contra ~10,4 mil permitidos (0,1 % de ~10,4 milhões de requisições em 30 dias, a ~4 req/s do gerador de carga). Disponibilidade estimada da janela: ~99,74 %.
+- **SLA mantido:** o SLA de 99,5 % admite ~52 mil erros no mês. Com ~26,6 mil, a disponibilidade de ~99,74 % ainda cumpre o compromisso com as ONGs. É exatamente a margem de segurança que o SLA abaixo do SLO existe para dar.
+- **Política de error budget aplicada:** com o budget esgotado, só entram correções de confiabilidade. Tudo o que entrou desde 26/12 foi isso: guards do rollback automático, schema criado pela própria aplicação, nós em AZs fixas, alertas de DR corrigidos, `lab-wake.sh`, dashboards e rightsizing. Nenhuma funcionalidade nova.
+- **Lição da política:** o ensaio de 01/01 consumiu ~7 % do budget em uma janela que já estava esgotada. Em produção, ensaios de falha só devem rodar com budget restante acima de 50 % (faixa de "deploys normais"), ou em um ambiente de staging.
+
+**Limites desta apuração.** (1) O Prometheus do laboratório é recriado a cada subida do ambiente, e a janela de 30 dias do dashboard só tem a história desde a última subida (cerca de 1 h de dados). Por isso o painel mostra o budget muito além de esgotado (−5317 %), enquanto o consumo real do ensaio foi ~7 %. (2) Os números de 26/12 são estimados a partir do tempo de indisponibilidade do post-mortem e do tráfego do gerador de carga, porque as métricas daquela época foram apagadas com o `destroy`. (3) O tráfego é sintético: em produção, o peso de um incidente no budget depende do volume real de doações.
+
 ## Onde ver
 
 - **Grafana:** dashboard *SolidaryTech / SLO - donation-service*, exclusivo para SLOs e error budget. Fonte: `gitops/platform/monitoring/dashboards/slo-donation-service.json`.
