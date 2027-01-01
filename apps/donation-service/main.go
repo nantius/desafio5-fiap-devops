@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/XSAM/otelsql"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
@@ -21,7 +22,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -70,7 +70,9 @@ func main() {
 		fatal("Erro ao iniciar tracing", err)
 	}
 
-	db, err := sql.Open("pgx", dbURL)
+	// otelsql cria um span por consulta (INSERT, SELECT) como filho da requisição HTTP:
+	// o trace do Datadog passa a mostrar o PostgreSQL. Ver dbtrace.go.
+	db, err := otelsql.Open("pgx", dbURL, dbTraceOptions()...)
 	if err != nil {
 		fatal("Erro ao abrir conexão com o banco", err)
 	}
@@ -229,7 +231,8 @@ func (a *App) createDonation(w http.ResponseWriter, r *http.Request) {
 	if a.SqsSvc != nil {
 		// Publicação assíncrona: não bloqueia nem falha a doação já gravada.
 		// Usa contexto próprio de propósito: o da requisição é cancelado assim que
-		// a resposta é enviada, o que abortaria a publicação. O trace é ligado por link.
+		// a resposta é enviada, o que abortaria a publicação. O span de publicação entra no
+		// mesmo trace da requisição (filho do span HTTP) sem herdar o cancelamento.
 		go a.sendNotificationEvent(trace.SpanContextFromContext(ctx), d) //nolint:gosec // G118: desacoplamento proposital, ver comentário acima
 	}
 
@@ -267,12 +270,8 @@ func (a *App) listDonations(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) sendNotificationEvent(parent trace.SpanContext, d Donation) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, span, cancel := startPublishSpan(parent)
 	defer cancel()
-
-	ctx, span := otel.Tracer(serviceName).Start(ctx, "sqs.publish",
-		trace.WithSpanKind(trace.SpanKindProducer),
-		trace.WithLinks(trace.Link{SpanContext: parent}))
 	defer span.End()
 
 	body, err := json.Marshal(d)
