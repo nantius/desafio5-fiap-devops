@@ -68,6 +68,8 @@ No primeiro deploy em produção, o `donation-service` ficou indisponível ou re
 
 | 27/12 ~14:00 a 15:10 | A sessão do lab expirou: as instâncias foram paradas e o Auto Scaling Group tentou substituí-las (14:12 e 14:44). Todos os launches falharam com `Client.InternalError`, e o grupo entrou em backoff. Na sessão seguinte o cluster estava sem nós. | `desired` 2 → 3 para forçar o launch (sucesso em 1 min) e de volta a 2. Automatizado em `scripts/lab-wake.sh`, a rodar no início de cada sessão. |
 
+| 01/01 09:22 | Nova subida após um `destroy` completo: o ECR voltou sem as imagens antigas, mas o Git ainda apontava para `sha-222269e`. Depois do primeiro deploy (`sha-6181450`), o `DonationServiceDown` (herdado da subida, com as imagens ainda ausentes) disparou o self-heal, que reverteu para `sha-222269e`, inexistente: pod novo em `ImagePullBackOff` (os 2 pods bons continuaram servindo porque o rolling update travou). Terceira falha do mesmo tipo: um guard que verificava uma propriedade indireta da versão anterior (deploy recente, depois tag `bootstrap`) em vez de verificar se ela existe. | O workflow agora confere a tag no ECR antes de reverter; imagem ausente ou verificação impossível (credenciais vencidas) escalam para um humano (`b53ab37`). Rollback indevido desfeito com `git revert` (`161554d`). |
+
 **Lição:** três alertas de DR apontavam para nomes errados e só foram percebidos com o ambiente real. Os testes das regras passaram a usar os nomes das métricas e rótulos observados no cluster, não os da documentação.
 
 ## Lições para a política de error budget
