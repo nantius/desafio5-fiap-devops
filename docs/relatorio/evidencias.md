@@ -54,7 +54,7 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ![E13. Datadog Watchdog (AIOps), detecção automática sem regra escrita: "Error rate increased on the GET /ngos resource in ngo-service" (26/12, 12:22 a 13:52, 100% de erro, o incidente das tabelas ausentes do post-mortem) e "Error rate increased on the GET /donations resource in donation-service" (01/01, 09:12 a 09:16, durante a subida do ambiente, antes do ensaio de rollback). O banner indica que o Watchdog ainda está em calibração](evidencias/e13-datadog-watchdog.jpeg)
 
-![E14. Trace distribuído no Datadog APM: requisição HTTP, INSERT no PostgreSQL e publicação no SQS](evidencias/e14-trace-datadog.png)
+![E14. Trace distribuído no Datadog APM (mesmo trace_id, 4 spans): `POST /donations` (201), `INSERT INTO donations` no PostgreSQL como filho da requisição, `sqs.publish` e a chamada `SQS/SendMessage` da AWS. A publicação no SQS começa depois de a resposta ser enviada, porque é assíncrona de propósito](evidencias/e14-trace-datadog.jpeg)
 
 ## Fundação DevOps
 
