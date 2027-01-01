@@ -8,7 +8,7 @@ lang: pt-BR
 
 | Integrante | RM | Usuário (GitHub) |
 |---|---|---|
-| {{NOME_1}} | {{RM_1}} | {{USUARIO_1}} |
+| Leonardo Spuldar | RM372594 | Nantius |
 
 | Entrega | Link |
 |---|---|
