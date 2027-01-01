@@ -34,11 +34,19 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ## ITSM e AIOps
 
-![E11. Alerta crítico no Discord e a mensagem do self-healing](evidencias/e11-alerta-discord.png)
+![E11. Ensaio de rollback (01/01, 10:03): alerta crítico DonationAvailabilityBudgetBurnFast no Discord (taxa de erro de 3,8% contra o limite de 1,44%, com link do runbook) e, logo abaixo, a mensagem do self-healing pedindo o rollback ao GitHub Actions](evidencias/e11-alerta-discord.jpeg)
+
+![E17a. Mesmo incidente no dashboard de SLO: SLI de 30 dias em 97,567%, error budget esgotado, burn rate de 38x e pico de 400x na janela de 5 min (o budget negativo é efeito da história curta do laboratório; o consumo real foi de ~7%, ver docs/sre/mttr.md)](evidencias/e17a-incidente-dashboard-slo.jpeg)
+
+![E17b. Dashboard de SLO no início do incidente (09:59): budget em 100% e o pico do burn rate começando na borda direita do gráfico](evidencias/e17b-antes-do-incidente-slo.jpeg)
+
+![E17c. Tabela "Alertas de SLO ativos" depois do incidente: DonationErrorBudgetExhausted e DonationAvailabilityBudgetBurnSlow em firing, BurnTrend em pending](evidencias/e17c-alertas-de-slo.jpeg)
 
 ![E11b. Alerta crítico de DR no Discord (27/12, 10:48): falso positivo de VeleroBackupLocationUnavailable, com o bucket disponível. A regra usava uma métrica inexistente; foi corrigida e ganhou teste com o nome real da métrica (ver post-mortem)](evidencias/e11b-alerta-dr-discord.jpeg)
 
-![E12. Workflow `self-heal` executado e o commit de rollback no histórico do Git](evidencias/e12-self-heal-rollback.png)
+![E12a. Workflow `self-heal (rollback GitOps)` executado pelo repository_dispatch do self-healing: sucesso em 14 s, "Rollback executado em donation-service ... revertendo sha-ef1a920"](evidencias/e12-self-heal-rollback.jpeg)
+
+![E12b. Histórico da main: commit `rollback(donation-service): reverte 64337ed por alerta DonationAvailabilityBudgetBurnFast`, 35 s depois do alerta](evidencias/e12b-commit-de-rollback.jpeg)
 
 ![E13. Datadog Watchdog: anomalia ou história detectada automaticamente no donation-service](evidencias/e13-datadog-watchdog.png)
 
