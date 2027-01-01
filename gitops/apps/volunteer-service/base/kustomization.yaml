@@ -19,4 +19,4 @@ configMapGenerator:
 images:
   - name: volunteer-service
     newName: 244662933707.dkr.ecr.us-east-1.amazonaws.com/solidarytech/volunteer-service
-    newTag: sha-222269e
+    newTag: sha-6181450
