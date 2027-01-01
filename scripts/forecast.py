@@ -113,9 +113,10 @@ dr_ligado = [
 PODS = [
     ("kube-system (coredns, kube-proxy, aws-node, ebs-csi, metrics-server)", 1, 700, 700),
     ("ArgoCD (6 pods, sem requests no chart; estimativa de uso)", 1, 400, 900),
-    ("Prometheus + Operator + Alertmanager + kube-state-metrics", 1, 240, 960),
+    # Prometheus 100m após o rightsizing de 27/12 (era 200m); Loki 50m (era 100m). Ver docs/finops/rightsizing.md.
+    ("Prometheus + Operator + Alertmanager + kube-state-metrics", 1, 140, 960),
     ("Grafana", 1, 50, 192),
-    ("Loki", 1, 100, 256),
+    ("Loki", 1, 50, 256),
     ("Alloy", 1, 20, 96),
     ("node-exporter (DaemonSet, 2 nós)", 2, 10, 32),
     ("Datadog Agent (DaemonSet, 2 nós)", 2, 150, 352),

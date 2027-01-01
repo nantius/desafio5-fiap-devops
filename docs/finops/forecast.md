@@ -121,7 +121,7 @@ Soma dos requests de toda a plataforma (valores de `gitops/` e dos `values.yaml`
 
 | Recurso | Soma dos requests | Capacidade alocável de 2 nós t3.large | Ocupação |
 |---|---:|---:|---:|
-| CPU | 2195 m | 3860 m | 57% |
+| CPU | 2045 m | 3860 m | 53% |
 | Memória | 4728 Mi | 14000 Mi | 34% |
 
 2 nós `t3.large` comportam a plataforma com folga para o HPA do donation-service chegar a 8 réplicas (8 x 50m, 8 x 48Mi). Um terceiro nó só se justifica pelo SLO (tolerar a perda de uma AZ), não por falta de capacidade: é a diferença entre os cenários A e C.
