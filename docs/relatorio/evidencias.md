@@ -26,11 +26,11 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ## Segurança e DR
 
-![E08. Saída completa do `scripts/dr-drill.sh`: backup, prova do bucket em us-west-2, restauração](evidencias/e08-dr-drill-velero.png)
+![E08. Ensaio de DR (`scripts/dr-drill.sh`, 01/01, 15:04): backup do namespace em 4 s, prova do objeto no bucket de us-west-2, exclusão do namespace, restauração em 7 s pelo Velero e os 2 pods prontos (2/2). Tempos medidos registrados no PCN](evidencias/e08-dr-drill-velero.jpeg)
 
 ![E09. Backups do RDS replicados para us-west-2: `aws rds describe-db-instance-automated-backups --region us-west-2`](evidencias/e09-rds-backups-replicados.jpeg)
 
-![E10. `./infra/terraform/tf.sh dr plan`: ambiente espelho pronto para subir (1 comando)](evidencias/e10-dr-terraform-plan.png)
+![E10. `./infra/terraform/tf.sh dr plan`: o ambiente espelho em us-west-2 está pronto para subir com um comando (55 recursos a criar, 0 a alterar ou destruir), restaurando os dois bancos dos backups replicados do RDS](evidencias/e10-dr-terraform-plan.jpeg)
 
 ## ITSM e AIOps
 
