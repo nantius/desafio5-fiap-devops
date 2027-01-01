@@ -104,8 +104,16 @@ Registro do último ensaio (preencher após cada execução):
 
 | Data | Teste | Tempo medido | Dado mais recente restaurado | Resultado |
 |---|---|---|---|---|
-| _a preencher_ | Velero (namespace donation-service) | | | |
-| _a preencher_ | Região secundária (`tf.sh dr apply`) | | | |
+| 01/01/2027, 15:04 | Velero: perda do namespace `donation-service` (`scripts/dr-drill.sh`) | Backup em **4 s**, restauração em **7 s**, pods 2/2. Doações fora do ar por **16 a 27 s** (medido em duas execuções, da exclusão do namespace até os pods `Running`). | Backup tirado imediatamente antes (sem perda). Os dados das doações ficam no RDS, fora do namespace, e não foram afetados. | Aprovado: RTO do namespace muito abaixo da meta de 1 h |
+| _não executado_ | Região secundária (`tf.sh dr apply`) | Apenas o `plan` foi validado (evidência E10). O `apply` cria o ambiente espelho e custa ~US$ 0,20/h; o RTO de ~60 min da seção 4 segue como estimativa. | | Pendente |
+
+**O que o ensaio de 01/01 mostrou:**
+
+- **O backup sai da região.** A listagem do objeto no bucket de us-west-2 aparece no log antes de o namespace ser apagado (etapa 2 do script).
+- **O Velero cobre o que o GitOps não cobre.** O `Secret` com a `DATABASE_URL` e o `ConfigMap aws-resources` são criados pelo Terraform e não estão no Git. Eles sumiram junto com o namespace e só voltaram pela restauração do Velero.
+- **O ArgoCD reconcilia sem conflito.** Ele marcou o app `OutOfSync` assim que o namespace sumiu e voltou a `Synced/Healthy` em cerca de 30 s depois da restauração, sem recriar nada em duplicidade. Nenhum rollback automático foi disparado (o guard do self-heal só age sobre deploys recentes com versão anterior válida).
+- **Escopo do ensaio.** Ele valida a perda de um namespace dentro da região. Não mede a perda da região inteira, que é o cenário do `tf.sh dr apply`.
+- **Defeitos do próprio script, achados e corrigidos na execução:** um `aws s3 ls | head` abortava o script por *broken pipe* (com `pipefail`) antes de apagar o namespace, e um `awk` com referência retroativa contava 0 pods prontos e devolvia erro mesmo com 2/2 `Running`. Logs brutos em `docs/dr/evidencias/`.
 
 ## 9. Limitações conhecidas
 

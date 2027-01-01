@@ -31,7 +31,11 @@ velero backup create "$BACKUP" --include-namespaces "$NS" --wait
 t_backup=$(( $(now) - t0 ))
 
 step "2/5 Prova de que o backup está em outra região"
-aws s3 ls "s3://${BUCKET}/backups/backups/${BACKUP}/" --region us-west-2 | head -5
+# Captura a listagem inteira antes de cortar: "aws ... | head" com pipefail derruba o
+# script por SIGPIPE (broken pipe) assim que o head fecha a leitura.
+listing=$(aws s3 ls "s3://${BUCKET}/backups/backups/${BACKUP}/" --region us-west-2)
+[[ -n $listing ]] || { echo "backup ausente no bucket de us-west-2" >&2; exit 1; }
+head -5 <<<"$listing"
 
 step "3/5 Desastre: apagando o namespace $NS"
 kubectl delete namespace "$NS" --wait=true
@@ -45,7 +49,8 @@ t_restore=$(( $(now) - t1 ))
 
 step "5/5 Verificação"
 kubectl -n "$NS" get pods,secret,configmap
-ready=$(kubectl -n "$NS" get pods --no-headers | awk '$2 ~ /^([0-9]+)\/\1$/ && $3=="Running"' | wc -l)
+# awk não aceita referência retroativa (\1) na regex: compara "prontos/total" pelos campos.
+ready=$(kubectl -n "$NS" get pods --no-headers | awk '{ split($2, c, "/"); if (c[1] == c[2] && c[1] > 0 && $3 == "Running") n++ } END { print n + 0 }')
 total=$(kubectl -n "$NS" get pods --no-headers | wc -l)
 
 cat <<EOF

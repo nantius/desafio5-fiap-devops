@@ -1,0 +1,51 @@
+### inicio 2027-01-01T15:04:13-03:00
+Este ensaio APAGA o namespace 'donation-service' em: arn:aws:eks:us-east-1:244662933707:cluster/solidarytech-prod
+
+==> 1/5 Backup do namespace (Velero -> S3 us-west-2)
+Backup request "drill-donation-service-20270101150413" submitted successfully.
+Waiting for backup to complete. You may safely press ctrl-c to stop waiting - your backup will continue in the background.
+..
+Backup completed with status: Completed. You may check for more information using the commands `velero backup describe drill-donation-service-20270101150413` and `velero backup logs drill-donation-service-20270101150413`.
+
+==> 2/5 Prova de que o backup está em outra região
+2027-01-01 15:04:20         27 drill-donation-service-20270101150413-itemoperations.json.gz
+2027-01-01 15:04:20       5659 drill-donation-service-20270101150413-logs.gz
+2027-01-01 15:04:20         29 drill-donation-service-20270101150413-podvolumebackups.json.gz
+2027-01-01 15:04:20        455 drill-donation-service-20270101150413-resource-list.json.gz
+2027-01-01 15:04:20         49 drill-donation-service-20270101150413-results.gz
+
+==> 3/5 Desastre: apagando o namespace donation-service
+namespace "donation-service" deleted
+Error from server (NotFound): namespaces "donation-service" not found
+
+==> 4/5 Restauração (Velero)
+Restore request "drill-donation-service-20270101150413-20270101150435" submitted successfully.
+Waiting for restore to complete. You may safely press ctrl-c to stop waiting - your restore will continue in the background.
+...
+Restore completed with status: Completed. You may check for more information using the commands `velero restore describe drill-donation-service-20270101150413-20270101150435` and `velero restore logs drill-donation-service-20270101150413-20270101150435`.
+deployment "donation-service" successfully rolled out
+
+==> 5/5 Verificação
+NAME                                    READY   STATUS    RESTARTS   AGE
+pod/donation-service-7dfbbcc4bf-cbjjm   1/1     Running   0          5s
+pod/donation-service-7dfbbcc4bf-rmcqs   1/1     Running   0          5s
+
+NAME              TYPE     DATA   AGE
+secret/database   Opaque   1      6s
+
+NAME                             DATA   AGE
+configmap/aws-resources          2      6s
+configmap/kube-root-ca.crt       1      6s
+configmap/telemetry-b8tdg72f96   5      6s
+
+================ RESULTADO DO ENSAIO ================
+Data/hora ........ 2027-01-01T15:04:46-03:00
+Namespace ........ donation-service
+Backup ........... drill-donation-service-20270101150413  (s3://solidarytech-velero-244662933707, us-west-2)
+Tempo de backup .. 4s
+Tempo de restore . 7s   (RTO do namespace)
+Pods prontos ..... 2/2
+=====================================================
+Registre esta tabela em docs/dr/pcn.md (seção 8).
+### codigo de saida: 0
+### fim 2027-01-01T15:04:46-03:00

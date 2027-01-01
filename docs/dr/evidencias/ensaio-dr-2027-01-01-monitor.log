@@ -1,0 +1,28 @@
+15:01:03 monitor de DR iniciado
+15:01:06 NAMESPACE donation-service: Active
+15:01:07 ARGOCD app donation-service: Synced/Healthy
+15:01:08 SECRET/CONFIGMAP do Terraform presentes: aws-resources database 
+15:01:10 PODS cbjjm(1/1 Running) rmcqs(1/1 Running) 
+15:01:22 ALERTAS ativos: InfoInhibitor
+15:02:45 NAMESPACE donation-service: Terminating
+15:02:49 PODS cbjjm(1/1 Terminating) rmcqs(1/1 Terminating) 
+15:02:59 ARGOCD app donation-service: OutOfSync/Missing
+15:03:00 SECRET/CONFIGMAP do Terraform presentes: nenhum
+15:03:01 PODS nenhum
+15:03:09 NAMESPACE donation-service: Active
+15:03:10 ARGOCD app donation-service: Synced/Progressing
+15:03:11 SECRET/CONFIGMAP do Terraform presentes: aws-resources database 
+15:03:12 PODS cbjjm(1/1 Running) rmcqs(1/1 Running) 
+15:03:21 ARGOCD app donation-service: Synced/Degraded
+15:03:43 ARGOCD app donation-service: Synced/Healthy
+15:04:21 ALERTAS ativos: -
+15:04:26 NAMESPACE donation-service: Terminating
+15:04:27 ARGOCD app donation-service: Synced/Progressing
+15:04:29 PODS nenhum
+15:04:38 NAMESPACE donation-service: AUSENTE
+15:04:39 ARGOCD app donation-service: OutOfSync/Healthy
+15:04:42 PODS cbjjm(1/1 Running) rmcqs(1/1 Running) 
+15:04:48 NAMESPACE donation-service: Active
+15:04:50 ARGOCD app donation-service: Synced/Progressing
+15:05:00 ARGOCD app donation-service: Synced/Degraded
+15:05:12 ARGOCD app donation-service: Synced/Healthy
