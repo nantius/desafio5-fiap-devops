@@ -52,6 +52,19 @@ O alerta `KubeCPUOvercommit` disparou no cluster real: a soma dos requests de CP
 
 Resultado: requests de 1985m para **1835m**, abaixo de um nó, com ~95m de folga. O cluster passa a aguentar a perda de um nó (N-1) sem pods pendentes, sem pagar um terceiro nó (~US$ 60/mês). A janela de 1 h é curta, então a próxima medição com `WINDOW=7d` deve confirmar os valores.
 
+## Rodada 3 (01/01, 6 h de dados): conferência do que está aplicado
+
+`WINDOW=6h ./scripts/rightsizing-report.sh`, com o tráfego do gerador de carga (~4 req/s):
+
+| Serviço | CPU request atual / p95 / sugerido | Memória request atual / p95 / pico / sugerido (request, limit) |
+|---|---|---|
+| donation-service | 50m / 8m / 25m | 48Mi / 13Mi / 14Mi / 32Mi, 64Mi |
+| ngo-service | 50m / 4m / 25m | 96Mi / 66Mi / 66Mi / 80Mi, 160Mi |
+| volunteer-service | 50m / 24m / 30m | 112Mi / 110Mi / 110Mi / 136Mi, 272Mi |
+| self-healing | 5m / 0m / 25m | 8Mi / 5Mi / 5Mi / 32Mi, 64Mi |
+
+Decisão: **manter os valores aplicados.** A janela de 6 h é curta e não inclui pico de carga, e o `donation-service` acabou de ganhar spans de banco e de SQS (mais memória por requisição). Os 50m de CPU são o piso útil como base do HPA, e o `self-healing` (sem HPA) fica abaixo do piso sugerido porque é um serviço quase ocioso. Um ponto a ajustar: o `volunteer-service` usa 110Mi dos 112Mi pedidos (98 % do request). Não há risco de OOMKill, porque o limit é 224Mi, mas o request fica rente ao uso; subir para ~136Mi é o candidato de menor risco da próxima rodada. O relatório deve ser repetido com `WINDOW=7d` depois de uma semana de operação.
+
 ## Como repetir no cluster
 
 ```bash

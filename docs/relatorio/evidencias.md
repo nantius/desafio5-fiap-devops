@@ -20,9 +20,9 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ![E05. `terraform plan` recusando um valor de tag fora da política (por exemplo project=Outro)](evidencias/e05-validacao-de-tags.jpeg)
 
-![E06. Cost Explorer agrupado por tag CostCenter (se a conta permitir) ou o orçamento com alertas](evidencias/e06-custos-por-tag.png)
+![E06. Controle de custos no laboratório: o Cost Explorer do AWS Academy não permite ativar tags de alocação de custo (`ListCostAllocationTags` retorna AccessDenied) e mostra custo praticamente zero por causa dos créditos do laboratório. O acompanhamento é feito pelo forecast (`scripts/forecast.py`), com preços de lista: ~US$ 276/mês ligado 24/7 e ~US$ 18/mês no modelo liga/desliga. A tag `CostCenter` já está em todos os recursos (E04) e passa a valer para o Cost Explorer em uma conta que permita ativá-la](evidencias/e06-custos-forecast.jpeg)
 
-![E07. Saída de `scripts/rightsizing-report.sh` com o uso real do cluster](evidencias/e07-rightsizing.png)
+![E07. Rightsizing medido no cluster (`scripts/rightsizing-report.sh`, janela de 6 h): requests atuais, p95 e pico de CPU e memória de cada serviço e os valores sugeridos. A análise e a decisão estão em docs/finops/rightsizing.md](evidencias/e07-rightsizing.jpeg)
 
 ## Segurança e DR
 
