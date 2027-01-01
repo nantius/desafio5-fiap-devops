@@ -10,4 +10,4 @@ labels:
 images:
   - name: self-healing
     newName: 244662933707.dkr.ecr.us-east-1.amazonaws.com/solidarytech/self-healing
-    newTag: sha-222269e
+    newTag: sha-6181450
