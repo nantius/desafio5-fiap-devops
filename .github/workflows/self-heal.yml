@@ -110,8 +110,32 @@ jobs:
             { echo "action=revert"; echo "sha=$sha"; echo "reason=revertendo '${subject}' (há ${age_min} min)"; } >> "$GITHUB_OUTPUT"
           fi
 
+      # A versão para a qual o rollback volta precisa existir no ECR. Caso real (27/12 a 01/01): depois
+      # de um destroy/apply o ECR foi recriado sem as imagens antigas e o rollback apontou o serviço
+      # para uma tag inexistente (ImagePullBackOff). Sem como verificar (credenciais do lab vencidas),
+      # não reverte: falha para o lado seguro e escala para um humano.
+      - name: Conferir que a versão anterior existe no ECR
+        id: ecr
+        if: steps.deploy.outputs.action == 'revert'
+        env:
+          SERVICE: ${{ steps.input.outputs.service }}
+          SHA: ${{ steps.deploy.outputs.sha }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          AWS_DEFAULT_REGION: us-east-1
+        run: |
+          prev_tag=$(git show "${SHA}^:gitops/apps/${SERVICE}/base/kustomization.yaml" | sed -n 's/^[[:space:]]*newTag:[[:space:]]*//p' | head -1)
+          if out=$(aws ecr describe-images --repository-name "solidarytech/${SERVICE}" --image-ids "imageTag=${prev_tag}" 2>&1); then
+            { echo "ok=true"; echo "prev_tag=${prev_tag}"; } >> "$GITHUB_OUTPUT"
+          elif grep -q 'ImageNotFoundException' <<<"$out"; then
+            { echo "ok=false"; echo "reason=a versão anterior (${prev_tag}) não existe no ECR: o rollback deixaria o serviço sem imagem, escalar para um humano"; } >> "$GITHUB_OUTPUT"
+          else
+            { echo "ok=false"; echo "reason=não foi possível verificar a versão anterior (${prev_tag}) no ECR (credenciais do lab vencidas?), escalar para um humano"; } >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Reverter o deploy
-        if: steps.deploy.outputs.action == 'revert' && steps.input.outputs.dry_run != 'true'
+        if: steps.deploy.outputs.action == 'revert' && steps.ecr.outputs.ok == 'true' && steps.input.outputs.dry_run != 'true'
         env:
           SHA: ${{ steps.deploy.outputs.sha }}
           SERVICE: ${{ steps.input.outputs.service }}
@@ -134,8 +158,13 @@ jobs:
           ALERT: ${{ steps.input.outputs.alert }}
           ACTION: ${{ steps.deploy.outputs.action }}
           REASON: ${{ steps.deploy.outputs.reason }}
+          ECR_OK: ${{ steps.ecr.outputs.ok }}
+          ECR_REASON: ${{ steps.ecr.outputs.reason }}
           DRY_RUN: ${{ steps.input.outputs.dry_run }}
         run: |
+          if [ "$ACTION" = "revert" ] && [ "$ECR_OK" = "false" ]; then
+            ACTION=none; REASON="$ECR_REASON"
+          fi
           if [ "$ACTION" = "revert" ] && [ "$DRY_RUN" != "true" ]; then
             msg="✅ **Rollback executado** em \`${SERVICE}\` (alerta \`${ALERT}\`): ${REASON}. O ArgoCD está aplicando a versão anterior."
           elif [ "$ACTION" = "revert" ]; then
