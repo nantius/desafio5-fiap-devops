@@ -1,0 +1,44 @@
+12:50:58 monitor iniciado
+12:51:01 GIT  origin/main: ce02b37 docs(itsm): post-mortem registra o rollback para imagem inexistente após o destroy/apply
+12:51:02 ARGO deploy do donation-service pede a tag: sha-6181450
+12:51:03 PODS -6798:Running -6798:Running 
+12:51:36 GIT  origin/main: ef1a920 feat(donation): análise antifraude para doações acima de R$ 200 [ENSAIO DE ROLLBACK: falha proposit
+12:56:51 GIT  origin/main: 64337ed deploy(donation-service): sha-ef1a920 [skip ci]
+12:59:13 ARGO deploy do donation-service pede a tag: sha-ef1a920
+12:59:14 PODS -7455:Running -7455:Running 
+13:00:05 monitor 2 (SLI, alertas, workflows) iniciado
+13:00:06 SLI  erros 5xx (janela 5m): 7.0% (burn rate 70.0x)
+13:00:08 ALERTA ativos: -
+13:00:09 GHA  donation-service ef1a920 completed/success | self-heal (rollback GitO 13d317f completed/success | self-healing 6181450 completed/success
+13:00:36 SLI  erros 5xx (janela 5m): 12.6% (burn rate 126.0x)
+13:01:19 SLI  erros 5xx (janela 5m): 17.6% (burn rate 176.0x)
+13:01:48 SLI  erros 5xx (janela 5m): 23.0% (burn rate 230.0x)
+13:02:17 SLI  erros 5xx (janela 5m): 27.3% (burn rate 273.0x)
+13:02:46 SLI  erros 5xx (janela 5m): 32.2% (burn rate 322.0x)
+13:03:14 SLI  erros 5xx (janela 5m): 37.4% (burn rate 374.0x)
+13:03:16 ALERTA ativos: DonationAvailabilityBudgetBurnFast
+13:03:24 ALERTA ativos: DonationAvailabilityBudgetBurnFast
+13:03:43 SLI  erros 5xx (janela 5m): 43.2% (burn rate 432.0x)
+13:03:53 GIT  origin/main: 697a543 rollback(donation-service): reverte 64337ed por alerta DonationAvailabilityBudgetBurnFast [skip ci]
+13:04:11 SLI  erros 5xx (janela 5m): 47.8% (burn rate 478.0x)
+13:04:40 SLI  erros 5xx (janela 5m): 47.3% (burn rate 473.0x)
+13:05:08 SLI  erros 5xx (janela 5m): 46.7% (burn rate 467.0x)
+13:05:37 SLI  erros 5xx (janela 5m): 45.6% (burn rate 456.0x)
+13:05:57 ARGO deploy do donation-service pede a tag: sha-6181450
+13:05:59 PODS -6798:Running -6798:Running -7455:Running 
+13:06:17 PODS -6798:Running -6798:Running 
+13:06:19 SLI  erros 5xx (janela 5m): 45.1% (burn rate 451.0x)
+13:06:48 SLI  erros 5xx (janela 5m): 39.1% (burn rate 391.0x)
+13:07:17 SLI  erros 5xx (janela 5m): 34.4% (burn rate 344.0x)
+13:07:45 SLI  erros 5xx (janela 5m): 29.0% (burn rate 290.0x)
+13:08:15 SLI  erros 5xx (janela 5m): 24.3% (burn rate 243.0x)
+13:08:44 SLI  erros 5xx (janela 5m): 19.3% (burn rate 193.0x)
+13:09:12 SLI  erros 5xx (janela 5m): 15.5% (burn rate 155.0x)
+13:09:40 SLI  erros 5xx (janela 5m): 11.2% (burn rate 112.0x)
+13:10:09 SLI  erros 5xx (janela 5m): 7.2% (burn rate 72.0x)
+13:10:37 SLI  erros 5xx (janela 5m): 2.0% (burn rate 20.0x)
+13:11:07 SLI  erros 5xx (janela 5m): 0.0% (burn rate 0.0x)
+13:11:08 ALERTA ativos: -
+13:11:17 ALERTA ativos: -
+13:11:52 ALERTA ativos: DonationErrorBudgetExhausted
+13:11:52 ALERTA ativos: DonationErrorBudgetExhausted
