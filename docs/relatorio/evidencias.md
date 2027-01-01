@@ -46,7 +46,11 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ![E12a. Workflow `self-heal (rollback GitOps)` executado pelo repository_dispatch do self-healing: sucesso em 14 s, "Rollback executado em donation-service ... revertendo sha-ef1a920"](evidencias/e12-self-heal-rollback.jpeg)
 
-![E12b. Histórico da main: commit `rollback(donation-service): reverte 64337ed por alerta DonationAvailabilityBudgetBurnFast`, 35 s depois do alerta](evidencias/e12b-commit-de-rollback.jpeg)
+![E12b. Commit do rollback feito pelo self-heal na main (autor github-actions[bot]): o diff troca a tag da imagem no kustomization.yaml de volta para a versão anterior, 35 s depois do alerta. É um `git revert` no GitOps, sem kubectl](evidencias/e12b-commit-de-rollback.jpeg)
+
+![E12c. Fix forward: commit `Revert "feat(donation)..."` que remove do código a falha proposital (`fraud.go` apagado e o bloco `fraudCheck` fora do `main.go`), depois que o rollback já tinha recuperado o serviço](evidencias/e12c-fix-forward.jpeg)
+
+![E12d. Sequência de commits na main durante o ensaio: `deploy(donation-service): sha-ef1a920` (deploy com falha), `rollback(donation-service)` (automático, por alerta) e `Revert "feat(donation)..."` (correção do código)](evidencias/e12d-sequencia-de-commits.jpeg)
 
 ![E13. Datadog Watchdog: anomalia ou história detectada automaticamente no donation-service](evidencias/e13-datadog-watchdog.png)
 
