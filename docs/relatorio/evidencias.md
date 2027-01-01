@@ -52,7 +52,7 @@ Capturas do ambiente em operação, na ordem das seções do relatório. Cada im
 
 ![E12d. Sequência de commits na main durante o ensaio: `deploy(donation-service): sha-ef1a920` (deploy com falha), `rollback(donation-service)` (automático, por alerta) e `Revert "feat(donation)..."` (correção do código)](evidencias/e12d-sequencia-de-commits.jpeg)
 
-![E13. Datadog Watchdog: anomalia ou história detectada automaticamente no donation-service](evidencias/e13-datadog-watchdog.png)
+![E13. Datadog Watchdog (AIOps), detecção automática sem regra escrita: "Error rate increased on the GET /ngos resource in ngo-service" (26/12, 12:22 a 13:52, 100% de erro, o incidente das tabelas ausentes do post-mortem) e "Error rate increased on the GET /donations resource in donation-service" (01/01, 09:12 a 09:16, durante a subida do ambiente, antes do ensaio de rollback). O banner indica que o Watchdog ainda está em calibração](evidencias/e13-datadog-watchdog.jpeg)
 
 ![E14. Trace distribuído no Datadog APM: requisição HTTP, INSERT no PostgreSQL e publicação no SQS](evidencias/e14-trace-datadog.png)
 
