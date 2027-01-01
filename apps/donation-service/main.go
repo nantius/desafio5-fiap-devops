@@ -211,13 +211,6 @@ func (a *App) createDonation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := fraudCheck(ctx, d); err != nil {
-		donationsTotal.WithLabelValues("error").Inc()
-		logError(ctx, "Erro na análise antifraude", err)
-		http.Error(w, `{"error":"Erro interno"}`, http.StatusInternalServerError)
-		return
-	}
-
 	d.Status = "APPROVED" // Simulação de gateway de pagamento
 
 	err := a.DB.QueryRowContext(ctx,
