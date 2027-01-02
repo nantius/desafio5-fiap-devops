@@ -36,6 +36,11 @@ step "2/5 Prova de que o backup está em outra região"
 listing=$(aws s3 ls "s3://${BUCKET}/backups/backups/${BACKUP}/" --region us-west-2)
 [[ -n $listing ]] || { echo "backup ausente no bucket de us-west-2" >&2; exit 1; }
 head -5 <<<"$listing"
+# Prova explícita da região do bucket e do tamanho do backup, para o resumo final.
+location=$(aws s3api get-bucket-location --bucket "$BUCKET" --query LocationConstraint --output text)
+echo "Bucket s3://${BUCKET}  região real: ${location}"
+objects=$(aws s3 ls "s3://${BUCKET}/backups/backups/${BACKUP}/" --region us-west-2 --recursive --summarize |
+  awk '/Total Objects/ { o = $3 } /Total Size/ { s = $3 } END { print o " objetos, " s " bytes" }')
 
 step "3/5 Desastre: apagando o namespace $NS"
 kubectl delete namespace "$NS" --wait=true
@@ -58,7 +63,9 @@ cat <<EOF
 ================ RESULTADO DO ENSAIO ================
 Data/hora ........ $(date -Is)
 Namespace ........ $NS
-Backup ........... $BACKUP  (s3://${BUCKET}, us-west-2)
+Backup ........... $BACKUP
+Bucket (externo) . s3://${BUCKET}   região real: ${location}
+Prova ............ ${objects} do backup no bucket
 Tempo de backup .. ${t_backup}s
 Tempo de restore . ${t_restore}s   (RTO do namespace)
 Pods prontos ..... ${ready}/${total}
